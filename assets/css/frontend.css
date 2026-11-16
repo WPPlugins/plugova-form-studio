@@ -59,8 +59,9 @@
 	margin: 0;
 }
 .fs-container textarea { min-height: 110px; resize: vertical; }
-.fs-container .fs-size-small { max-width: 220px; }
-.fs-container .fs-size-medium { max-width: 480px; }
+/* .fs-input in the selector so the size wins over the input[type] rule above. */
+.fs-container .fs-input.fs-size-small { max-width: 220px; }
+.fs-container .fs-input.fs-size-medium { max-width: 480px; }
 .fs-container input:focus,
 .fs-container select:focus,
 .fs-container textarea:focus {
@@ -72,7 +73,8 @@
 
 .fs-row { display: flex; gap: 12px; }
 .fs-row .fs-col { flex: 1; min-width: 0; }
-.fs-row-name .fs-input, .fs-row-email .fs-input { max-width: none; }
+/* Parts of a multi-part field (name, email + confirmation, Pro address) fill their column. */
+.fs-container .fs-col .fs-input { max-width: none; }
 
 .fs-choices { list-style: none; margin: 0; padding: 0; }
 .fs-choice { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 8px; padding: 0; line-height: 1.4; }
@@ -170,7 +172,7 @@
 	.fs-field.fs-half, .fs-field.fs-third { width: 100%; }
 	.fs-row { flex-direction: column; gap: 10px; }
 	.fs-layout-columns2, .fs-layout-columns3 { grid-template-columns: 1fr; }
-	.fs-container .fs-size-small, .fs-container .fs-size-medium { max-width: none; }
+	.fs-container .fs-input.fs-size-small, .fs-container .fs-input.fs-size-medium { max-width: none; }
 	.fstudio-preview-main { margin: 0; border-radius: 0; padding: 20px 16px; }
 	.fs-nav .fs-btn { flex: 1; }
 }

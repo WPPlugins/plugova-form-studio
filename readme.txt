@@ -1,25 +1,34 @@
-=== Plugova Form Studio ===
+=== Plugova Form Studio – Drag and Drop Contact Form Builder ===
 Contributors: plugova
-Tags: contact form, form builder, forms, custom form, survey
+Tags: contact form, form builder, form entries, feedback form, survey
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.0.0
+Stable tag: 1.0.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Drag and drop form builder for contact forms, surveys and custom forms, with saved entries, email notifications and spam protection.
+Drag and drop contact form builder that saves every entry, sends email notifications and stops spam, even on cached pages. Surveys included.
 
 == Description ==
 
-Plugova Form Studio is a drag and drop form builder for WordPress. Make a contact form, a feedback survey, a quote request or any custom form in a few minutes, keep every entry in your dashboard, and get an email each time someone sends one.
+Plugova Form Studio is a free drag and drop contact form builder for WordPress. Build a contact form, a feedback form, a customer survey or a quote request form in a few minutes, keep every form entry in your dashboard, and get an email notification each time someone sends one.
 
 = Why Plugova Form Studio =
 
-* **Every entry is saved, in the free plugin.** Unlimited forms and unlimited entries, with search, read and unread, trash and "resend notification" on each entry. You never depend on an email arriving.
+* **Every form entry is saved, in the free plugin.** Unlimited forms and unlimited entries, with search, read and unread, trash and "resend notification" on each entry. You never depend on an email arriving.
 * **Spam protection that works on cached pages.** A hidden honeypot and a minimum fill time stop most bots without bothering visitors, and forms keep working behind page caches (LiteSpeed, WP Rocket, Cloudflare): when a cached page's security token has expired, the form gets a fresh one and sends again by itself. Add Google reCAPTCHA v2 or v3 for more.
-* **A modern builder.** Drag fields in, see the form as visitors will, and change labels, placeholders, required fields and field sizes in place.
+* **A modern drag and drop form builder.** Drag fields in, see the form as visitors will, and change labels, placeholders, required fields and field sizes in place.
 * **No surprises.** No ads in your dashboard, no tracking, no account to create. Features of the optional Pro add-on are clearly marked.
+
+= What you can build =
+
+* Contact forms with name, email, phone and message fields.
+* Quote request and enquiry forms.
+* Feedback forms and customer satisfaction surveys, with multiple choice, checkboxes and dropdowns.
+* Newsletter and waiting list sign-up forms with a GDPR consent checkbox.
+* Support request, callback request and event registration forms.
+* Any custom form, with hidden fields that record where visitors came from.
 
 = Contact form and form builder features =
 
@@ -33,7 +42,7 @@ Plugova Form Studio is a drag and drop form builder for WordPress. Make a contac
 
 = Plugova Form Studio Pro =
 
-The optional [Form Studio Pro](https://plugova.com/product/form-studio-pro/) add-on adds conditional logic, multi-step forms, file uploads, Stripe payment forms, address, date, website and rating fields, CSV export of entries, entry notes and more templates. The free plugin is complete on its own and never stops working.
+The optional [Form Studio Pro](https://plugova.com/product/form-studio-pro/) add-on adds conditional logic, multi-step forms, quiz and evaluation scoring, file uploads, Stripe payment forms, address, date, website and rating fields, CSV export of entries, entry notes and more templates. The free plugin is complete on its own and never stops working.
 
 == Installation ==
 
@@ -43,9 +52,25 @@ The optional [Form Studio Pro](https://plugova.com/product/form-studio-pro/) add
 
 == Frequently Asked Questions ==
 
+= Is Plugova Form Studio free? =
+
+Yes. There is no limit on the number of forms or entries, and nothing in the free plugin stops working. The optional Pro add-on adds advanced features on top.
+
 = Are form entries saved? =
 
 Yes. Every entry is stored in your WordPress database and listed under Form Studio → Entries, in addition to the email notification.
+
+= Can I make a survey or feedback form? =
+
+Yes. Start from the Feedback survey template, or add multiple choice, checkbox and dropdown fields to any form. Every answer is saved as an entry you can read in your dashboard.
+
+= Does it work with page builders? =
+
+Yes. Paste the [formstudio id="123"] shortcode into any page builder, widget or theme area that accepts shortcodes, or use the "Form Studio form" block in the block editor.
+
+= Can I add a GDPR consent checkbox? =
+
+Yes. Add the Consent / Agreement field to any form and write your own agreement text. Entries stay on your own site, and you can delete them at any time.
 
 = Does it work with page caching? =
 
@@ -121,5 +146,14 @@ JavaScript
 
 == Changelog ==
 
+= 1.0.1 =
+* Fix: the Small and Medium field sizes now apply on the front end to single line text, email, phone and number fields, as they already did in the builder. Name, email confirmation and address fields still fill their columns.
+* Readme: clearer description, new FAQ entries and tags.
+
 = 1.0.0 =
 * First release.
+
+== Upgrade Notice ==
+
+= 1.0.1 =
+Field sizes now work on the front end: text, email, phone and number fields left on the default Medium size are up to 480px wide, as in the builder. Choose Large for full width.
