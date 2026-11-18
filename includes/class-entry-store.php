@@ -98,7 +98,7 @@ class FStudio_Entry_Store {
 		if ( ! $entry_ids ) {
 			return array();
 		}
-		$form  = FStudio_Form_Store::get( $form_id );
+		$form  = FStudio_Form_Store::get_for_entries( $form_id );
 		$types = array();
 		foreach ( $form ? $form['fields'] : array() as $f ) {
 			$types[ $f['id'] ] = $f['type'];
@@ -314,7 +314,7 @@ class FStudio_Entry_Store {
 				 * @param array      $entry Entry with values.
 				 * @param array|null $form  Its form.
 				 */
-				do_action( 'formstudio_delete_entry', $entry, FStudio_Form_Store::get( $entry['form_id'] ) );
+				do_action( 'formstudio_delete_entry', $entry, FStudio_Form_Store::get_for_entries( $entry['form_id'] ) );
 			}
 		}
 

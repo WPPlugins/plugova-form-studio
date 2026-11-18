@@ -431,9 +431,11 @@ class FStudio_Submission {
 	}
 
 	/**
+	 * @param int|string $form_id Form ID (or another key the token was made for).
+	 * @param string     $token   Token from make_token().
 	 * @return int Issue time, or 0 when the token is forged.
 	 */
-	private static function read_token( $form_id, $token ) {
+	public static function read_token( $form_id, $token ) {
 		$parts = explode( '.', $token );
 		if ( 2 !== count( $parts ) || ! ctype_digit( $parts[0] ) ) {
 			return 0;
@@ -442,7 +444,14 @@ class FStudio_Submission {
 		return hash_equals( $expected, $parts[1] ) ? (int) $parts[0] : 0;
 	}
 
-	private static function verify_captcha( $type, $response ) {
+	/**
+	 * Check a reCAPTCHA response with Google.
+	 *
+	 * @param string $type     recaptcha_v2|recaptcha_v3.
+	 * @param string $response Response token from the browser.
+	 * @return bool True when the visitor passed (or the check cannot run).
+	 */
+	public static function verify_captcha( $type, $response ) {
 		$secret = FStudio_Settings::get( 'recaptcha_secret_key' );
 		$url    = 'https://www.google.com/recaptcha/api/siteverify';
 		if ( ! $secret ) {

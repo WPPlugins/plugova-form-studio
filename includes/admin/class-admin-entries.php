@@ -16,20 +16,24 @@ class FStudio_Admin_Entries {
 			return;
 		}
 
-		$forms = FStudio_Form_Store::all( array( 'orderby' => 'date', 'order' => 'DESC' ) );
+		$groups = self::form_groups();
+		$all    = array();
+		foreach ( $groups as $group ) {
+			$all += $group['forms'];
+		}
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only: which form's entries to list.
 		$form_id = isset( $_GET['form_id'] ) ? absint( $_GET['form_id'] ) : 0;
-		if ( ! $form_id && $forms ) {
+		if ( ! $form_id && $all ) {
 			$counts  = FStudio_Entry_Store::counts_by_form();
-			$form_id = $forms[0]->ID;
-			foreach ( $forms as $p ) {
-				if ( ! empty( $counts[ $p->ID ] ) ) {
-					$form_id = $p->ID;
+			$form_id = (int) key( $all );
+			foreach ( array_keys( $all ) as $id ) {
+				if ( ! empty( $counts[ $id ] ) ) {
+					$form_id = (int) $id;
 					break;
 				}
 			}
 		}
-		$form = $form_id ? FStudio_Form_Store::get( $form_id ) : null;
+		$form = $form_id ? FStudio_Form_Store::get_for_entries( $form_id ) : null;
 
 		$actions = '';
 		if ( $form ) {
@@ -38,12 +42,13 @@ class FStudio_Admin_Entries {
 			 * Buttons at the top right of the entries list (escaped HTML).
 			 */
 			$actions  = apply_filters( 'formstudio_entries_page_actions', $export, $form );
-			$actions .= '<a class="fs-btn fs-btn-secondary" href="' . esc_url( FStudio_Admin::url( 'formstudio-builder', array( 'form_id' => $form['id'] ) ) ) . '"><span class="dashicons dashicons-edit"></span>' . esc_html__( 'Edit form', 'plugova-form-studio' ) . '</a>';
+			$edit_url = ! empty( $form['edit_url'] ) ? $form['edit_url'] : FStudio_Admin::url( 'formstudio-builder', array( 'form_id' => $form['id'] ) );
+			$actions .= '<a class="fs-btn fs-btn-secondary" href="' . esc_url( $edit_url ) . '"><span class="dashicons dashicons-edit"></span>' . esc_html__( 'Edit form', 'plugova-form-studio' ) . '</a>';
 		}
 
 		FStudio_Admin::open( 'formstudio-entries', __( 'Entries', 'plugova-form-studio' ), __( 'Everything people sent through your forms.', 'plugova-form-studio' ), $actions );
 
-		if ( ! $forms ) {
+		if ( ! $all ) {
 			?>
 			<div class="fs-card fs-empty">
 				<div class="fs-empty-icon"><span class="dashicons dashicons-list-view"></span></div>
@@ -60,9 +65,25 @@ class FStudio_Admin_Entries {
 			<input type="hidden" name="page" value="formstudio-entries">
 			<label class="fs-label-inline" for="fs-entries-form"><?php esc_html_e( 'Form', 'plugova-form-studio' ); ?></label>
 			<select id="fs-entries-form" class="fs-select" name="form_id" onchange="this.form.submit()">
-				<?php foreach ( $forms as $p ) : ?>
-					<option value="<?php echo (int) $p->ID; ?>" <?php selected( $form_id, $p->ID ); ?>><?php echo esc_html( $p->post_title ); ?></option>
-				<?php endforeach; ?>
+				<?php
+				$grouped = count( array_filter( wp_list_pluck( $groups, 'forms' ) ) ) > 1;
+				foreach ( $groups as $group ) :
+					if ( ! $group['forms'] ) {
+						continue;
+					}
+					if ( $grouped ) {
+						echo '<optgroup label="' . esc_attr( $group['label'] ) . '">';
+					}
+					foreach ( $group['forms'] as $id => $title ) :
+						?>
+						<option value="<?php echo (int) $id; ?>" <?php selected( $form_id, (int) $id ); ?>><?php echo esc_html( $title ); ?></option>
+						<?php
+					endforeach;
+					if ( $grouped ) {
+						echo '</optgroup>';
+					}
+				endforeach;
+				?>
 			</select>
 			<noscript><button class="fs-btn fs-btn-secondary"><?php esc_html_e( 'Show', 'plugova-form-studio' ); ?></button></noscript>
 		</form>
@@ -71,6 +92,38 @@ class FStudio_Admin_Entries {
 			self::table( new FStudio_Admin_Entries_Table( $form ), 'formstudio-entries', $form['id'] );
 		}
 		FStudio_Admin::close();
+	}
+
+	/**
+	 * Forms in the Entries picker: Form Studio forms (newest first), then forms of
+	 * other plugins whose submissions are saved here.
+	 *
+	 * @return array[] Each: label, forms (ID => title).
+	 */
+	public static function form_groups() {
+		$own = array();
+		foreach ( FStudio_Form_Store::all( array( 'orderby' => 'date', 'order' => 'DESC' ) ) as $p ) {
+			$own[ (int) $p->ID ] = $p->post_title;
+		}
+		$groups = array(
+			'formstudio' => array(
+				'label' => __( 'Form Studio', 'plugova-form-studio' ),
+				'forms' => $own,
+			),
+		);
+		$cf7 = FStudio_CF7::forms_with_entries();
+		if ( $cf7 ) {
+			$groups['cf7'] = array(
+				'label' => 'Contact Form 7',
+				'forms' => $cf7,
+			);
+		}
+		/**
+		 * Groups of forms in the Entries form picker.
+		 *
+		 * @param array[] $groups Each: label, forms (ID => title).
+		 */
+		return (array) apply_filters( 'formstudio_entries_form_groups', $groups );
 	}
 
 	/**
@@ -143,7 +196,7 @@ class FStudio_Admin_Entries {
 		$back = wp_get_referer() ? remove_query_arg( 'fs_notice', wp_get_referer() ) : FStudio_Admin::url( 'formstudio-entries', array( 'form_id' => $entry['form_id'] ) );
 
 		if ( 'resend' === $do ) {
-			$form = FStudio_Form_Store::get( $entry['form_id'] );
+			$form = FStudio_Form_Store::get( $entry['form_id'] ); // Form Studio forms only: other plugins send their own emails.
 			if ( $form ) {
 				FStudio_Notifications::send_all( $form, self::context( $form, $entry ) );
 			}
@@ -268,7 +321,7 @@ class FStudio_Admin_Entries {
 			$entry['is_read'] = 1;
 		}
 
-		$form     = FStudio_Form_Store::get( $entry['form_id'] );
+		$form     = FStudio_Form_Store::get_for_entries( $entry['form_id'] );
 		$registry = formstudio()->fields;
 		$ts       = strtotime( $entry['created_at'] . ' UTC' );
 		$user     = $entry['user_id'] ? get_userdata( $entry['user_id'] ) : null;
@@ -341,8 +394,8 @@ class FStudio_Admin_Entries {
 							$buttons['unread'] = $entry['is_read']
 								? '<a class="fs-btn fs-btn-secondary" href="' . esc_url( $act( 'unread' ) ) . '"><span class="dashicons dashicons-hidden"></span>' . esc_html__( 'Mark unread', 'plugova-form-studio' ) . '</a>'
 								: '<a class="fs-btn fs-btn-secondary" href="' . esc_url( $act( 'read' ) ) . '"><span class="dashicons dashicons-visibility"></span>' . esc_html__( 'Mark read', 'plugova-form-studio' ) . '</a>';
-							if ( $form ) {
-								$buttons['resend'] = '<a class="fs-btn fs-btn-secondary" href="' . esc_url( $act( 'resend' ) ) . '" onclick="return confirm(\'' . esc_js( __( 'Send this entry\'s notification emails again?', 'plugova-form-studio' ) ) . '\')"><span class="dashicons dashicons-email-alt"></span>' . esc_html__( 'Resend emails', 'plugova-form-studio' ) . '</a>';
+							if ( $form && empty( $form['external'] ) ) {
+								$buttons['resend'] ='<a class="fs-btn fs-btn-secondary" href="' . esc_url( $act( 'resend' ) ) . '" onclick="return confirm(\'' . esc_js( __( 'Send this entry\'s notification emails again?', 'plugova-form-studio' ) ) . '\')"><span class="dashicons dashicons-email-alt"></span>' . esc_html__( 'Resend emails', 'plugova-form-studio' ) . '</a>';
 							}
 							$buttons['trash'] = '<a class="fs-btn fs-btn-ghost-danger" href="' . esc_url( $act( 'trash' ) ) . '"><span class="dashicons dashicons-trash"></span>' . esc_html__( 'Trash', 'plugova-form-studio' ) . '</a>';
 						}

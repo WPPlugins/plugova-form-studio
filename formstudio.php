@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name:       Plugova Form Studio – Drag and Drop Contact Form Builder
- * Description:       Drag and drop contact form builder that saves every entry, sends email notifications and stops spam, even on cached pages. Surveys included.
- * Version:           1.0.1
+ * Description:       Drag and drop contact form builder that saves every entry and stops spam, even on cached pages. Also saves your Contact Form 7 submissions.
+ * Version:           1.1.0
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Author:            Plugova
@@ -36,7 +36,7 @@ if ( defined( 'FSTUDIO_FILE' ) || function_exists( 'formstudio' ) ) {
 	return;
 }
 
-define( 'FSTUDIO_VERSION', '1.0.1' );
+define( 'FSTUDIO_VERSION', '1.1.0' );
 define( 'FSTUDIO_DB_VERSION', '1' );
 define( 'FSTUDIO_FILE', __FILE__ );
 define( 'FSTUDIO_DIR', plugin_dir_path( __FILE__ ) );

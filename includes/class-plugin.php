@@ -41,6 +41,7 @@ class FStudio_Plugin {
 
 		$this->renderer->hooks();
 		$this->submission->hooks();
+		FStudio_CF7::init();
 
 		if ( is_admin() ) {
 			new FStudio_Admin();

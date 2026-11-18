@@ -4,11 +4,11 @@ Tags: contact form, form builder, form entries, feedback form, survey
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.0.1
+Stable tag: 1.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Drag and drop contact form builder that saves every entry, sends email notifications and stops spam, even on cached pages. Surveys included.
+Drag and drop contact form builder that saves every entry and stops spam, even on cached pages. Also saves your Contact Form 7 submissions.
 
 == Description ==
 
@@ -30,6 +30,17 @@ Plugova Form Studio is a free drag and drop contact form builder for WordPress. 
 * Support request, callback request and event registration forms.
 * Any custom form, with hidden fields that record where visitors came from.
 
+= Works with Contact Form 7 =
+
+Already use Contact Form 7? Keep your forms. Contact Form 7 emails each message but does not keep a copy; with Form Studio active, every Contact Form 7 form gets a "Form Studio" tab in its editor that lets you:
+
+* Save every submission in Form Studio → Entries, with search, read and unread, and trash, so a lost email no longer means a lost message.
+* Block spam with a hidden honeypot and a time trap, invisible to visitors and fine on cached pages.
+* Add a Google reCAPTCHA v2 checkbox above the submit button.
+* Send visitors to a thank-you page after sending.
+
+Ready to switch? Form Studio → Tools → Copy forms from Contact Form 7 creates a Form Studio form with the same fields, notification emails and success message, ready for the drag and drop builder.
+
 = Contact form and form builder features =
 
 * 13 fields: single line text, paragraph, email (with confirmation), name, phone, number, dropdown, multiple choice, checkboxes, consent (GDPR) checkbox, hidden, section heading and HTML block.
@@ -37,7 +48,7 @@ Plugova Form Studio is a free drag and drop contact form builder for WordPress. 
 * Email notifications to you and to the person who filled in the form, with smart tags such as {all_fields}, {field:3}, {form_title}, {user_email} and {query:utm_source} for campaign tracking.
 * After sending: a thank-you message, another page, or any URL.
 * Form block for the block editor, and the [formstudio id="123"] shortcode for classic pages, widgets and page builders.
-* Import and export forms between sites.
+* Import and export forms between sites, and copy forms from Contact Form 7.
 * Translation ready; accessible markup with labels and error messages tied to their fields.
 
 = Plugova Form Studio Pro =
@@ -88,13 +99,21 @@ Only if you turn on reCAPTCHA; see External services below. Otherwise everything
 
 Use the "Form Studio form" block, or copy the shortcode from Form Studio → All Forms.
 
+= Does it work with Contact Form 7? =
+
+Yes. With Contact Form 7 active, each of its forms gets a "Form Studio" tab in the Contact Form 7 editor. Submissions are saved in Form Studio → Entries and a honeypot and time trap block spam, both on by default; you can also add a reCAPTCHA v2 checkbox and a page to redirect to after sending. Fields that Contact Form 7 marks do-not-store, and forms with `do_not_store: true`, are never saved.
+
+= Can I move my Contact Form 7 forms to Form Studio? =
+
+Yes. Go to Form Studio → Tools → Copy forms from Contact Form 7. Each copy gets the same fields, notification emails (mail-tags such as [your-name] become smart tags) and success message; CAPTCHA and quiz fields are left out. Your Contact Form 7 forms are not changed.
+
 = Can I remove all data when I uninstall? =
 
 Yes. Turn on "Delete all data when the plugin is deleted" under Form Studio → Settings before deleting the plugin.
 
 == External services ==
 
-The plugin can use one anti-spam service, Google reCAPTCHA. It is not used until you add its keys in Form Studio → Settings and choose it in a form's settings.
+The plugin can use one anti-spam service, Google reCAPTCHA. It is not used until you add its keys in Form Studio → Settings and choose it in a form's settings (or in the Form Studio tab of a Contact Form 7 form).
 
 = Google reCAPTCHA =
 
@@ -113,6 +132,7 @@ Actions
 * formstudio_enqueue_form( $form ), formstudio_builder_enqueue( $form )
 * formstudio_admin_menu( $cap ), formstudio_admin_notices_print()
 * formstudio_entry_main_after( $entry, $form ), formstudio_entry_side_after( $entry, $form )
+* formstudio_cf7_entry_saved( $entry_id, $contact_form, $submission ) – a Contact Form 7 submission was saved as an entry.
 
 Filters
 
@@ -128,6 +148,7 @@ Filters
 * formstudio_templates, formstudio_builder_data, formstudio_builder_settings_schema
 * formstudio_entries_columns, formstudio_entries_column, formstudio_entries_views, formstudio_entries_bulk_actions, formstudio_entry_action, formstudio_entry_buttons, formstudio_entries_page_actions, formstudio_transaction_url
 * formstudio_client_ip
+* formstudio_entries_form( null, $id ), formstudio_entries_form_groups – show another plugin's forms in the Entries screens; read them with `FStudio_Form_Store::get_for_entries( $id )`.
 
 JavaScript
 
@@ -146,6 +167,12 @@ JavaScript
 
 == Changelog ==
 
+= 1.1.0 =
+* New: Contact Form 7 support. Each Contact Form 7 form gets a "Form Studio" tab in its editor: save submissions in Form Studio → Entries, block spam with a honeypot and time trap, add a reCAPTCHA v2 checkbox, and redirect after sending.
+* New: Tools → Copy forms from Contact Form 7, with their fields, notification emails and success message.
+* The Entries screen lists Contact Form 7 forms in their own group. Form Studio Pro 1.1.1 exports their entries to CSV.
+* Developers: `FStudio_Form_Store::get_for_entries()`, the `formstudio_entries_form` and `formstudio_entries_form_groups` filters and the `formstudio_cf7_entry_saved` action.
+
 = 1.0.1 =
 * Fix: the Small and Medium field sizes now apply on the front end to single line text, email, phone and number fields, as they already did in the builder. Name, email confirmation and address fields still fill their columns.
 * Readme: clearer description, new FAQ entries and tags.
@@ -154,6 +181,9 @@ JavaScript
 * First release.
 
 == Upgrade Notice ==
+
+= 1.1.0 =
+Adds Contact Form 7 support. If Contact Form 7 is active, its submissions are now saved in Form Studio → Entries and its forms get a hidden honeypot. Switch either off per form in the Form Studio tab of Contact Form 7's editor.
 
 = 1.0.1 =
 Field sizes now work on the front end: text, email, phone and number fields left on the default Medium size are up to 480px wide, as in the builder. Choose Large for full width.

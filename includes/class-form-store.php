@@ -72,6 +72,29 @@ class FStudio_Form_Store {
 	}
 
 	/**
+	 * A form as the Entries screens see it: a Form Studio form, or a read-only
+	 * definition of another plugin's form whose submissions are saved here
+	 * (Contact Form 7). Never use it to render or process a form.
+	 *
+	 * @param int $id Form ID.
+	 * @return array|null
+	 */
+	public static function get_for_entries( $id ) {
+		$form = self::get( $id );
+		if ( $form ) {
+			return $form;
+		}
+		/**
+		 * Definition of a non-Form Studio form for the Entries screens.
+		 *
+		 * @param array|null $form Null.
+		 * @param int        $id   Post ID.
+		 */
+		$form = apply_filters( 'formstudio_entries_form', null, absint( $id ) );
+		return is_array( $form ) && ! empty( $form['id'] ) && isset( $form['fields'] ) ? $form : null;
+	}
+
+	/**
 	 * @param array $args Extra get_posts() args.
 	 * @return WP_Post[]
 	 */

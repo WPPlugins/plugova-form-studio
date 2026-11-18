@@ -49,6 +49,11 @@ class FStudio_Admin_Tools {
 					<button class="fs-btn fs-btn-primary"><?php esc_html_e( 'Import', 'plugova-form-studio' ); ?></button>
 				</form>
 			</section>
+			<?php
+			if ( FStudio_CF7::active() ) {
+				FStudio_Admin_CF7::import_card();
+			}
+			?>
 		</div>
 		<?php
 		FStudio_Admin::close();
