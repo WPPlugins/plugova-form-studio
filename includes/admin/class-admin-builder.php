@@ -29,6 +29,12 @@ class FStudio_Admin_Builder {
 		wp_enqueue_style( 'dashicons' );
 		wp_enqueue_style( 'fstudio-builder', FSTUDIO_URL . 'assets/css/builder.css', array(), FSTUDIO_VERSION );
 		wp_enqueue_script( 'fstudio-builder', FSTUDIO_URL . 'assets/js/builder.js', array( 'jquery', 'jquery-ui-sortable', 'jquery-ui-draggable' ), FSTUDIO_VERSION, true );
+		FStudio_Countries::register_assets();
+		wp_enqueue_style( 'fstudio-intl-tel-input' ); // Flags in the phone and country previews.
+		$countries = array();
+		foreach ( FStudio_Countries::all() as $code => $name ) {
+			$countries[ $code ] = array( $name, FStudio_Countries::dial( $code ) );
+		}
 
 		$types = array();
 		foreach ( formstudio()->fields->all() as $type => $obj ) {
@@ -62,6 +68,8 @@ class FStudio_Admin_Builder {
 			'smartTags'   => FStudio_Smart_Tags::general(),
 			'pages'       => $pages,
 			'currency'    => FStudio_Settings::get( 'currency' ),
+			'countries'   => $countries,
+			'siteCountry' => FStudio_Countries::site_default(),
 			'previewUrl'  => home_url( '/?fstudio_preview=' . $form['id'] ),
 			'exitUrl'     => FStudio_Admin::url( 'formstudio' ),
 			'entriesUrl'  => FStudio_Admin::url( 'formstudio-entries', array( 'form_id' => $form['id'] ) ),

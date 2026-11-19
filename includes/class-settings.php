@@ -53,7 +53,7 @@ class FStudio_Settings {
 					'description' => __( 'Basics that apply to every form on this site.', 'plugova-form-studio' ),
 					'fields'      => array(
 						array( 'key' => 'load_css', 'type' => 'toggle', 'label' => __( 'Use Form Studio styling', 'plugova-form-studio' ), 'help' => __( 'Turn off to style forms with your theme only.', 'plugova-form-studio' ) ),
-						array( 'key' => 'delete_on_uninstall', 'type' => 'toggle', 'label' => __( 'Delete all data when the plugin is deleted', 'plugova-form-studio' ), 'help' => __( 'Removes forms, entries and settings. This cannot be undone.', 'plugova-form-studio' ) ),
+						array( 'key' => 'delete_on_uninstall', 'type' => 'toggle', 'danger' => true, 'label' => __( 'Delete all data when the plugin is deleted', 'plugova-form-studio' ), 'help' => __( 'Removes forms, entries and settings. This cannot be undone.', 'plugova-form-studio' ) ),
 					),
 				),
 				'email'   => array(

@@ -277,6 +277,8 @@ class FStudio_Admin_Entries {
 			'partially_refunded' => __( 'Partly refunded', 'plugova-form-studio' ),
 			'disputed'           => __( 'Disputed', 'plugova-form-studio' ),
 			'failed'             => __( 'Failed', 'plugova-form-studio' ),
+			'pending'            => __( 'Awaiting payment', 'plugova-form-studio' ),
+			'cancelled'          => __( 'Cancelled', 'plugova-form-studio' ),
 		);
 		$label = isset( $labels[ $status ] ) ? $labels[ $status ] : $status;
 		return '<span class="fs-badge fs-badge-' . esc_attr( $status ) . '">' . esc_html( $label ) . '</span>';
@@ -417,7 +419,7 @@ class FStudio_Admin_Entries {
 								<li><span><?php esc_html_e( 'Card', 'plugova-form-studio' ); ?></span> <?php echo esc_html( $payment['card'] ); ?></li>
 							<?php endif; ?>
 							<?php if ( ! empty( $payment['gateway'] ) ) : ?>
-								<li><span><?php esc_html_e( 'Gateway', 'plugova-form-studio' ); ?></span> <?php echo esc_html( ucfirst( $payment['gateway'] ) ); ?><?php echo ! empty( $payment['mode'] ) && 'test' === $payment['mode'] ? ' <span class="fs-badge">' . esc_html__( 'test mode', 'plugova-form-studio' ) . '</span>' : ''; ?></li>
+								<li><span><?php esc_html_e( 'Gateway', 'plugova-form-studio' ); ?></span> <?php echo esc_html( 'paypal' === $payment['gateway'] ? 'PayPal' : ucfirst( $payment['gateway'] ) ); ?><?php echo ! empty( $payment['mode'] ) && 'test' === $payment['mode'] ? ' <span class="fs-badge">' . esc_html__( 'test mode', 'plugova-form-studio' ) . '</span>' : ''; ?></li>
 							<?php endif; ?>
 							<li><span><?php esc_html_e( 'Transaction', 'plugova-form-studio' ); ?></span> <?php echo wp_kses_post( self::transaction_html( $entry ) ); ?></li>
 						</ul>

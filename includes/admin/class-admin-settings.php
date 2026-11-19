@@ -109,12 +109,13 @@ class FStudio_Admin_Settings {
 
 		if ( 'toggle' === $type ) {
 			printf(
-				'<div class="fs-field-row fs-field-toggle"><div><label class="fs-label" for="%1$s">%2$s</label>%3$s</div><label class="fs-switch"><input type="checkbox" id="%1$s" name="settings[%4$s]" value="1"%5$s><span></span></label></div>',
+				'<div class="fs-field-row fs-field-toggle"><div class="fs-toggle-text"><label class="fs-label" for="%1$s">%2$s</label>%3$s</div><label class="fs-switch%6$s"><input type="checkbox" id="%1$s" name="settings[%4$s]" value="1"%5$s><span aria-hidden="true"></span></label></div>',
 				esc_attr( $id ),
 				esc_html( $f['label'] ),
 				wp_kses_post( $help ),
 				esc_attr( $key ),
-				checked( $value, '1', false )
+				checked( $value, '1', false ),
+				! empty( $f['danger'] ) ? ' is-danger' : ''
 			);
 			return;
 		}

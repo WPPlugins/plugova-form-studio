@@ -23,6 +23,8 @@ foreach ( $fstudio_ids as $fstudio_id ) {
 	wp_delete_post( (int) $fstudio_id, true );
 }
 
+wp_clear_scheduled_hook( 'fstudio_check_pending_payments' );
+
 // Contact Form 7 forms keep working; only Form Studio's settings and field map on them go.
 delete_post_meta_by_key( '_fstudio' );
 delete_post_meta_by_key( '_fstudio_cf7_fields' );

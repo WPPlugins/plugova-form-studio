@@ -125,12 +125,23 @@ body.fs-admin-screen #wpfooter { display: none; }
 .fs-check { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
 .fs-app input[type="checkbox"] { border-radius: 4px; }
 
-.fs-switch { position: relative; display: inline-block; width: 42px; height: 24px; flex-shrink: 0; }
-.fs-switch input { position: absolute; opacity: 0; width: 0; height: 0; margin: 0; }
-.fs-switch span { position: absolute; inset: 0; background: #cbd5e1; border-radius: 24px; cursor: pointer; transition: background .15s; }
-.fs-switch span::before { content: ""; position: absolute; width: 18px; height: 18px; left: 3px; top: 3px; background: #fff; border-radius: 50%; box-shadow: 0 1px 2px rgba(0,0,0,.2); transition: transform .15s; }
+.fs-switch { position: relative; display: inline-block; width: 44px; height: 24px; flex-shrink: 0; margin: 0; }
+/* The real checkbox covers the switch, invisible. The !important rules keep other plugins'
+   checkbox styles (borders, ticks, sizes) from showing a box behind the switch. */
+.fs-app .fs-switch input[type="checkbox"] {
+	position: absolute !important; inset: 0 !important; z-index: 1;
+	width: 100% !important; height: 100% !important; min-width: 0 !important; min-height: 0 !important;
+	margin: 0 !important; padding: 0 !important; border: 0 !important; border-radius: 24px !important;
+	opacity: 0 !important; background: none !important; box-shadow: none !important;
+	-webkit-appearance: none !important; appearance: none !important; cursor: pointer;
+}
+.fs-app .fs-switch input[type="checkbox"]::before, .fs-app .fs-switch input[type="checkbox"]::after { content: none !important; display: none !important; }
+.fs-switch span { position: absolute; inset: 0; background: #cbd5e1; border-radius: 24px; transition: background .15s, box-shadow .15s; }
+.fs-switch span::before { content: ""; position: absolute; width: 20px; height: 20px; left: 2px; top: 2px; background: #fff; border-radius: 50%; box-shadow: 0 1px 3px rgba(15,23,42,.25); transition: transform .18s ease; }
+.fs-switch:hover span { background: #b8c2d0; }
 .fs-switch input:checked + span { background: var(--fs-accent); }
-.fs-switch input:checked + span::before { transform: translateX(18px); }
+.fs-switch input:checked + span::before { transform: translateX(20px); }
+.fs-switch.is-danger input:checked + span { background: #dc2626; }
 .fs-switch input:focus-visible + span { box-shadow: 0 0 0 3px rgba(47,111,237,.3); }
 
 /* ------------------------------------------------------------------ Cards */
@@ -230,6 +241,25 @@ body.fs-admin-screen #wpfooter { display: none; }
 .fs-chip.is-copied, .fs-copy.is-copied { border-color: #22c55e; background: #f0fdf4; }
 .fs-count { display: inline-flex; justify-content: center; min-width: 30px; padding: 2px 10px; border-radius: 999px; background: var(--fs-accent-50); color: var(--fs-accent); font-weight: 600; text-decoration: none; font-size: 13px; }
 .fs-count.is-zero { background: #f1f5f9; color: var(--fs-muted); }
+.fs-unread-pill { display: inline-flex; padding: 2px 8px; border-radius: 999px; background: #fef3c7; color: #92400e; font-size: 12px; font-weight: 600; text-decoration: none; vertical-align: middle; }
+.fs-unread-pill:hover { background: #fde68a; color: #78350f; }
+.fs-muted { color: var(--fs-muted); }
+
+/* Forms list: compact rows, everything centred, actions always visible. */
+.fs-toolbar-count { color: var(--fs-muted); font-size: 13px; font-weight: 500; }
+.fs-app .wp-list-table.forms td { vertical-align: middle; padding-top: 14px; padding-bottom: 14px; }
+.fs-app .wp-list-table.forms .column-shortcode { width: 230px; }
+.fs-app .wp-list-table.forms .column-entries { width: 130px; }
+.fs-app .wp-list-table.forms .column-date { width: 150px; }
+.fs-app .wp-list-table.forms .column-actions { width: 196px; text-align: right; }
+.fs-app .wp-list-table.forms .row-title { line-height: 1.35; }
+.fs-row-meta { margin-top: 3px; color: var(--fs-muted); font-size: 12.5px; line-height: 1.4; }
+.fs-row-buttons { display: inline-flex; gap: 4px; }
+.fs-icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; color: #64748b !important; text-decoration: none; transition: background .12s, color .12s; }
+.fs-icon-btn .dashicons { font-size: 18px; width: 18px; height: 18px; }
+.fs-icon-btn:hover, .fs-icon-btn:focus-visible { background: var(--fs-accent-50); color: var(--fs-accent) !important; outline: none; }
+.fs-icon-btn.is-danger:hover, .fs-icon-btn.is-danger:focus-visible { background: #fef2f2; color: #dc2626 !important; }
+.fs-app .wp-list-table.forms tbody tr:hover .fs-icon-btn { color: #475569 !important; }
 
 .fs-form-picker { display: flex; align-items: center; gap: 10px; margin: 0 0 16px; }
 .fs-form-picker .fs-select { width: auto; min-width: 280px; }
@@ -282,9 +312,14 @@ body.fs-admin-screen #wpfooter { display: none; }
 .fs-panel-head { padding-bottom: 18px; margin-bottom: 24px; border-bottom: 1px solid var(--fs-border); }
 .fs-panel-head h2 { margin: 0; font-size: 18px; font-weight: 600; }
 .fs-panel-head p { margin: 4px 0 0; color: var(--fs-muted); }
-.fs-fields-stack { display: flex; flex-direction: column; gap: 22px; max-width: 580px; }
-.fs-field-toggle { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; padding: 2px 0; }
+.fs-fields-stack { display: flex; flex-direction: column; gap: 22px; }
+.fs-fields-stack > .fs-field-row:not(.fs-field-toggle) { max-width: 580px; }
+/* Switch rows: text on the left, switch on the right edge, a divider between neighbours. */
+.fs-field-toggle { display: flex; align-items: center; justify-content: space-between; gap: 32px; padding: 0; }
+.fs-field-toggle .fs-toggle-text { min-width: 0; }
 .fs-field-toggle .fs-label { margin-bottom: 2px; }
+.fs-field-toggle .fs-help { margin-top: 2px; }
+.fs-field-toggle + .fs-field-toggle { border-top: 1px solid #eef0f4; padding-top: 22px; }
 .fs-field-heading { padding-top: 8px; }
 .fs-field-heading + .fs-field-row, .fs-field-heading:first-child { margin-top: -8px; }
 .fs-field-row + .fs-field-heading { border-top: 1px solid var(--fs-border); padding-top: 24px; margin-top: 4px; }

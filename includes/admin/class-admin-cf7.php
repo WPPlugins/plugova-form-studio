@@ -92,9 +92,77 @@ class FStudio_Admin_CF7 {
 							<p class="description"><?php esc_html_e( 'Send visitors to this page (for example a thank-you page) once their message is sent. Leave empty to show Contact Form 7\'s message.', 'plugova-form-studio' ); ?></p>
 						</td>
 					</tr>
+					<?php self::payment_rows( $cf, $s ); ?>
 				</tbody>
 			</table>
 		</fieldset>
+		<?php
+	}
+
+	/**
+	 * Payment settings in the panel.
+	 *
+	 * @param WPCF7_ContactForm $cf Contact form.
+	 * @param array             $s  Its Form Studio settings.
+	 */
+	private static function payment_rows( $cf, array $s ) {
+		$ready  = FStudio_Payments::available_methods();
+		$fields = $cf->id() > 0 ? FStudio_CF7::tags( $cf ) : array();
+		$site   = FStudio_Settings::get( 'currency' );
+		?>
+		<tr>
+			<th scope="row"><?php esc_html_e( 'Payment', 'plugova-form-studio' ); ?></th>
+			<td>
+				<input type="hidden" name="fstudio_cf7[pay_methods][]" value="">
+				<label><input type="checkbox" name="fstudio_cf7[pay]" value="1" <?php checked( $s['pay'] ); ?>> <?php esc_html_e( 'Take a payment after the form is sent', 'plugova-form-studio' ); ?></label>
+				<p class="description"><?php esc_html_e( 'Visitors go to Stripe\'s or PayPal\'s secure payment page, and the entry shows when it is paid. Card details never reach this site.', 'plugova-form-studio' ); ?></p>
+				<?php if ( ! $ready ) : ?>
+					<p class="description"><strong><?php esc_html_e( 'First add your Stripe or PayPal keys in Form Studio → Settings → Payments.', 'plugova-form-studio' ); ?></strong>
+					<?php if ( current_user_can( FStudio_Plugin::capability() ) ) : ?>
+						<a href="<?php echo esc_url( FStudio_Admin::url( 'formstudio-settings', array( 'tab' => 'payments' ) ) ); ?>"><?php esc_html_e( 'Open Payments settings', 'plugova-form-studio' ); ?></a>
+					<?php endif; ?>
+					</p>
+				<?php endif; ?>
+				<p>
+					<label for="fstudio-cf7-pay-amount"><?php esc_html_e( 'Amount', 'plugova-form-studio' ); ?></label>
+					<input type="number" id="fstudio-cf7-pay-amount" class="small-text" style="width:7em" name="fstudio_cf7[pay_amount]" min="0" step="0.01" value="<?php echo esc_attr( $s['pay_amount'] > 0 ? (string) $s['pay_amount'] : '' ); ?>">
+					<select name="fstudio_cf7[pay_currency]" aria-label="<?php esc_attr_e( 'Currency', 'plugova-form-studio' ); ?>">
+						<?php /* translators: %s: currency code, e.g. USD */ ?>
+						<option value=""><?php echo esc_html( sprintf( __( 'Site currency (%s)', 'plugova-form-studio' ), $site ) ); ?></option>
+						<?php foreach ( FStudio_Settings::currencies() as $code => $name ) : ?>
+							<option value="<?php echo esc_attr( $code ); ?>" <?php selected( $s['pay_currency'], $code ); ?>><?php echo esc_html( $code . ' — ' . $name ); ?></option>
+						<?php endforeach; ?>
+					</select>
+				</p>
+				<p>
+					<label for="fstudio-cf7-pay-field"><?php esc_html_e( 'Plus the amount in field', 'plugova-form-studio' ); ?></label>
+					<select id="fstudio-cf7-pay-field" name="fstudio_cf7[pay_field]">
+						<option value=""><?php esc_html_e( '— None —', 'plugova-form-studio' ); ?></option>
+						<?php foreach ( $fields as $name => $info ) : ?>
+							<option value="<?php echo esc_attr( $name ); ?>" <?php selected( $s['pay_field'], $name ); ?>><?php echo esc_html( '[' . $name . '] ' . $info['label'] ); ?></option>
+						<?php endforeach; ?>
+					</select>
+				</p>
+				<p class="description"><?php esc_html_e( 'For prices people choose, use a drop-down such as [select plan "Basic|19" "Pro|49"]: visitors see the name, and the number after | is charged. Save the form after adding a field to see it here.', 'plugova-form-studio' ); ?></p>
+				<p>
+					<label for="fstudio-cf7-pay-item"><?php esc_html_e( 'What they pay for', 'plugova-form-studio' ); ?></label>
+					<input type="text" id="fstudio-cf7-pay-item" class="regular-text" name="fstudio_cf7[pay_item]" value="<?php echo esc_attr( $s['pay_item'] ); ?>" placeholder="<?php echo esc_attr( $cf->title() ); ?>">
+				</p>
+				<p class="description"><?php esc_html_e( 'Shown on the payment page. Mail-tags work, e.g. "Booking for [your-name]".', 'plugova-form-studio' ); ?></p>
+				<p>
+					<?php esc_html_e( 'Pay with:', 'plugova-form-studio' ); ?>
+					<?php foreach ( array( 'stripe' => __( 'Card (Stripe)', 'plugova-form-studio' ), 'paypal' => 'PayPal' ) as $key => $label ) : ?>
+						<label style="margin-left:10px"><input type="checkbox" name="fstudio_cf7[pay_methods][]" value="<?php echo esc_attr( $key ); ?>" <?php checked( in_array( $key, $s['pay_methods'], true ) ); ?>> <?php echo esc_html( $label ); ?><?php echo isset( $ready[ $key ] ) ? '' : ' <em>(' . esc_html__( 'no keys yet', 'plugova-form-studio' ) . ')</em>'; ?></label>
+					<?php endforeach; ?>
+				</p>
+				<p>
+					<label for="fstudio-cf7-pay-return"><?php esc_html_e( 'After paying, send visitors to', 'plugova-form-studio' ); ?></label>
+					<input type="url" id="fstudio-cf7-pay-return" class="large-text code" name="fstudio_cf7[pay_return]" value="<?php echo esc_attr( $s['pay_return'] ); ?>" placeholder="https://">
+				</p>
+				<p class="description"><?php esc_html_e( 'A page on this site. Leave empty to show a short "Payment received" page.', 'plugova-form-studio' ); ?></p>
+				<p><label><input type="checkbox" name="fstudio_cf7[pay_notify]" value="1" <?php checked( $s['pay_notify'] ); ?>> <?php esc_html_e( 'Email the site admin when a payment is received', 'plugova-form-studio' ); ?></label></p>
+			</td>
+		</tr>
 		<?php
 	}
 
@@ -230,6 +298,21 @@ class FStudio_Admin_CF7 {
 				case 'checkbox':
 					$field['choices'] = FStudio_Templates::choices( $labels );
 					break;
+				case 'phone':
+				case 'country':
+					if ( 'phone' === $type && 'fs_phone' === $base ) {
+						$field['format'] = 'picker';
+					}
+					if ( in_array( $base, array( 'fs_phone', 'fs_country' ), true ) ) {
+						$field['default_country'] = FStudio_CF7_Fields::default_code( $tag );
+						if ( 'country' === $type && $values ) {
+							$field['placeholder'] = $values[0];
+						}
+					} elseif ( $values ) {
+						$key           = $tag->has_option( 'placeholder' ) || $tag->has_option( 'watermark' ) ? 'placeholder' : 'default';
+						$field[ $key ] = $values[0];
+					}
+					break;
 				case 'consent':
 					$text              = trim( wp_strip_all_tags( (string) $tag->content ) );
 					$field['text']     = '' !== $text ? $text : $field['label'];
@@ -320,6 +403,10 @@ class FStudio_Admin_CF7 {
 				return 'hidden';
 			case 'file':
 				return $registry->get( 'file_upload' ) ? 'file_upload' : '';
+			case 'fs_phone':
+				return 'phone';
+			case 'fs_country':
+				return 'country';
 			default:
 				return ''; // quiz, CAPTCHA, reCAPTCHA, Turnstile, Stripe, ...
 		}

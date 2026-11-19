@@ -27,6 +27,7 @@ class FStudio_Field_Registry {
 			'FStudio_Field_Email',
 			'FStudio_Field_Name',
 			'FStudio_Field_Phone',
+			'FStudio_Field_Country',
 			'FStudio_Field_Number',
 			'FStudio_Field_Select',
 			'FStudio_Field_Radio',

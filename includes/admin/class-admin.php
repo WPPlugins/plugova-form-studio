@@ -270,6 +270,12 @@ class FStudio_Admin {
 			?>
 			<div class="fs-card fs-card-flush">
 				<div class="fs-toolbar">
+					<span class="fs-toolbar-count">
+						<?php
+						/* translators: %s: number of forms */
+						echo esc_html( sprintf( _n( '%s form', '%s forms', $table->total_items(), 'plugova-form-studio' ), number_format_i18n( $table->total_items() ) ) );
+						?>
+					</span>
 					<form method="get" class="fs-search">
 						<input type="hidden" name="page" value="formstudio">
 						<span class="dashicons dashicons-search"></span>

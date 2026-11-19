@@ -54,6 +54,12 @@ class FStudio_CF7 {
 	 */
 	private static $chosen = array();
 
+	/** @var string Payment page for the submission being processed (sent back to the browser). */
+	private static $pay_url = '';
+
+	/** @var string Why the payment could not be started. */
+	private static $pay_error = '';
+
 	public static function active() {
 		return class_exists( 'WPCF7_ContactForm' ) && class_exists( 'WPCF7_Submission' );
 	}
@@ -73,7 +79,9 @@ class FStudio_CF7 {
 		add_filter( 'wpcf7_posted_data', array( __CLASS__, 'take_posted' ) );
 		add_filter( 'wpcf7_spam', array( __CLASS__, 'spam' ), 20, 2 );
 		add_action( 'wpcf7_submit', array( __CLASS__, 'save_entry' ), 10, 2 );
+		add_filter( 'wpcf7_feedback_response', array( __CLASS__, 'feedback' ), 10, 2 );
 		add_filter( 'formstudio_entries_form', array( __CLASS__, 'entries_form' ), 10, 2 );
+		FStudio_CF7_Fields::init();
 
 		if ( is_admin() ) {
 			FStudio_Admin_CF7::init();
@@ -93,8 +101,16 @@ class FStudio_CF7 {
 			'save'      => true,
 			'spam'      => true,
 			'min_time'  => 3,
-			'recaptcha' => false,
-			'redirect'  => '',
+			'recaptcha'    => false,
+			'redirect'     => '',
+			'pay'          => false,
+			'pay_amount'   => 0,
+			'pay_field'    => '',
+			'pay_item'     => '',
+			'pay_methods'  => array( 'stripe', 'paypal' ),
+			'pay_currency' => '',
+			'pay_return'   => '',
+			'pay_notify'   => true,
 		);
 	}
 
@@ -116,12 +132,24 @@ class FStudio_CF7 {
 	public static function sanitize_settings( array $raw ) {
 		$redirect = isset( $raw['redirect'] ) && is_scalar( $raw['redirect'] ) ? trim( (string) $raw['redirect'] ) : '';
 		$redirect = '' !== $redirect ? esc_url_raw( $redirect, array( 'http', 'https' ) ) : '';
+		$return   = isset( $raw['pay_return'] ) && is_scalar( $raw['pay_return'] ) ? trim( (string) $raw['pay_return'] ) : '';
+		$methods  = isset( $raw['pay_methods'] ) ? array_values( array_intersect( array( 'stripe', 'paypal' ), array_map( 'strval', array_filter( (array) $raw['pay_methods'], 'is_scalar' ) ) ) ) : array( 'stripe', 'paypal' );
+		$currency = isset( $raw['pay_currency'] ) && is_scalar( $raw['pay_currency'] ) ? strtoupper( (string) $raw['pay_currency'] ) : '';
+		$all      = FStudio_Settings::currencies();
 		return array(
-			'save'      => ! empty( $raw['save'] ),
-			'spam'      => ! empty( $raw['spam'] ),
-			'min_time'  => isset( $raw['min_time'] ) ? min( 60, absint( $raw['min_time'] ) ) : 3,
-			'recaptcha' => ! empty( $raw['recaptcha'] ),
-			'redirect'  => $redirect,
+			'save'         => ! empty( $raw['save'] ),
+			'spam'         => ! empty( $raw['spam'] ),
+			'min_time'     => isset( $raw['min_time'] ) ? min( 60, absint( $raw['min_time'] ) ) : 3,
+			'recaptcha'    => ! empty( $raw['recaptcha'] ),
+			'redirect'     => $redirect,
+			'pay'          => ! empty( $raw['pay'] ),
+			'pay_amount'   => isset( $raw['pay_amount'] ) && is_scalar( $raw['pay_amount'] ) ? FStudio_Field::parse_price( $raw['pay_amount'] ) : 0,
+			'pay_field'    => isset( $raw['pay_field'] ) && is_scalar( $raw['pay_field'] ) ? preg_replace( '/[^A-Za-z0-9_:.\-]/', '', (string) $raw['pay_field'] ) : '',
+			'pay_item'     => isset( $raw['pay_item'] ) && is_scalar( $raw['pay_item'] ) ? sanitize_text_field( (string) $raw['pay_item'] ) : '',
+			'pay_methods'  => $methods,
+			'pay_currency' => isset( $all[ $currency ] ) ? $currency : '',
+			'pay_return'   => '' !== $return ? esc_url_raw( $return, array( 'http', 'https' ) ) : '',
+			'pay_notify'   => ! empty( $raw['pay_notify'] ),
 		);
 	}
 
@@ -140,6 +168,19 @@ class FStudio_CF7 {
 
 	public static function cf7_recaptcha_on() {
 		return class_exists( 'WPCF7_RECAPTCHA' ) && WPCF7_RECAPTCHA::get_instance()->is_active();
+	}
+
+	/**
+	 * Payment methods this form takes, among those with keys in Form Studio → Settings → Payments.
+	 *
+	 * @param array $s Form settings.
+	 * @return array<string,string> method => label.
+	 */
+	public static function pay_methods( array $s ) {
+		if ( empty( $s['pay'] ) ) {
+			return array();
+		}
+		return array_intersect_key( FStudio_Payments::available_methods(), array_flip( $s['pay_methods'] ) );
 	}
 
 	private static function recaptcha_on( $cf ) {
@@ -204,10 +245,61 @@ class FStudio_CF7 {
 			wp_enqueue_script( 'google-recaptcha', 'https://www.google.com/recaptcha/api.js', array(), null, true ); // phpcs:ignore WordPress.WP.EnqueuedResourceParameters.MissingVersion -- Google's reCAPTCHA loader is versioned by Google; the same handle Form Studio forms use, so it loads once.
 		}
 
-		if ( ( '' !== $s['redirect'] || self::recaptcha_on( $cf ) ) && wp_script_is( 'fstudio-cf7', 'registered' ) ) {
+		$methods = self::pay_methods( $s );
+		if ( $methods ) {
+			$content = self::before_submit( $content, self::pay_block( $s, $methods ) );
+		}
+
+		if ( ( '' !== $s['redirect'] || self::recaptcha_on( $cf ) || $methods ) && wp_script_is( 'fstudio-cf7', 'registered' ) ) {
 			wp_enqueue_script( 'fstudio-cf7' );
 		}
 		return $content;
+	}
+
+	/**
+	 * Puts HTML right above the submit button (or at the end when there is none).
+	 *
+	 * @param string $content Form HTML.
+	 * @param string $html    HTML to add.
+	 * @return string
+	 */
+	private static function before_submit( $content, $html ) {
+		$with = preg_replace_callback(
+			'/<input\b[^>]*\bwpcf7-submit\b[^>]*>/i',
+			static function ( $m ) use ( $html ) {
+				return $html . $m[0];
+			},
+			$content,
+			1,
+			$count
+		);
+		return $count ? $with : $content . $html;
+	}
+
+	/**
+	 * "Payment: $19.00", the choice between card and PayPal, and a note about the next step.
+	 *
+	 * @param array $s       Form settings.
+	 * @param array $methods method => label.
+	 * @return string
+	 */
+	private static function pay_block( array $s, array $methods ) {
+		$html = '<div class="fstudio-pay" style="margin:0 0 1em;">';
+		if ( $s['pay_amount'] > 0 && '' === $s['pay_field'] ) {
+			$currency = '' !== $s['pay_currency'] ? $s['pay_currency'] : FStudio_Settings::get( 'currency' );
+			/* translators: %s: amount */
+			$html .= '<p class="fstudio-pay-amount" style="margin:0 0 .5em;">' . sprintf( esc_html__( 'Payment: %s', 'plugova-form-studio' ), '<strong>' . esc_html( FStudio_Settings::format_amount( $s['pay_amount'], $currency ) ) . '</strong>' ) . '</p>';
+		}
+		if ( count( $methods ) > 1 ) {
+			$html .= '<div class="fstudio-pay-methods" role="radiogroup" aria-label="' . esc_attr__( 'Payment method', 'plugova-form-studio' ) . '" style="display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;margin:0 0 .5em;"><span>' . esc_html__( 'Pay with', 'plugova-form-studio' ) . '</span>';
+			$first = true;
+			foreach ( $methods as $key => $label ) {
+				$html .= '<label style="display:inline-flex;align-items:center;gap:6px;margin:0;font-weight:inherit;"><input type="radio" name="fstudio-pay-method" value="' . esc_attr( $key ) . '"' . ( $first ? ' checked' : '' ) . '> ' . esc_html( $label ) . '</label>';
+				$first = false;
+			}
+			$html .= '</div>';
+		}
+		return $html . '<p class="fstudio-pay-note" style="margin:0;font-size:.9em;opacity:.8;">' . esc_html__( 'After sending, you will go to a secure payment page.', 'plugova-form-studio' ) . '</p></div>';
 	}
 
 	public static function form_atts( $atts ) {
@@ -250,7 +342,7 @@ class FStudio_CF7 {
 	public static function take_posted( $posted_data ) {
 		$posted_data  = (array) $posted_data;
 		self::$posted = array();
-		foreach ( array( self::HONEYPOT, self::TOKEN ) as $key ) {
+		foreach ( array( self::HONEYPOT, self::TOKEN, 'fstudio-pay-method' ) as $key ) {
 			self::$posted[ $key ] = isset( $posted_data[ $key ] ) && is_scalar( $posted_data[ $key ] ) ? sanitize_text_field( (string) $posted_data[ $key ] ) : null;
 			unset( $posted_data[ $key ] );
 		}
@@ -318,11 +410,16 @@ class FStudio_CF7 {
 		if ( ! $cf || empty( $result['status'] ) || ! in_array( $result['status'], array( 'mail_sent', 'mail_failed' ), true ) ) {
 			return;
 		}
-		if ( $cf->in_demo_mode() || ! self::settings( $cf )['save'] ) {
+		self::$pay_url   = '';
+		self::$pay_error = '';
+		$s               = self::settings( $cf );
+		$methods         = self::pay_methods( $s );
+		if ( $cf->in_demo_mode() || ( ! $s['save'] && ! $methods ) ) {
 			return;
 		}
 		$submission = WPCF7_Submission::get_instance();
-		if ( ! $submission || $submission->get_meta( 'do_not_store' ) ) {
+		// A payment needs its entry, so do_not_store only applies to forms without one.
+		if ( ! $submission || ( $submission->get_meta( 'do_not_store' ) && ! $methods ) ) {
 			return;
 		}
 
@@ -357,6 +454,9 @@ class FStudio_CF7 {
 			'source_url' => esc_url_raw( (string) $submission->get_meta( 'url' ) ),
 		);
 		$entry_id = FStudio_Entry_Store::create( $form, $values, $data );
+		if ( $entry_id && $methods ) {
+			self::start_payment( $entry_id, $cf, $s, $methods, $posted, $submission );
+		}
 
 		/**
 		 * A Contact Form 7 submission was saved as a Form Studio entry.
@@ -366,6 +466,78 @@ class FStudio_CF7 {
 		 * @param WPCF7_Submission  $submission Submission.
 		 */
 		do_action( 'formstudio_cf7_entry_saved', $entry_id, $cf, $submission );
+	}
+
+	/**
+	 * Amount to charge: the fixed amount plus the number in the chosen field
+	 * (Contact Form 7's piped value, so "Gold|49" charges 49).
+	 *
+	 * @param array $s      Form settings.
+	 * @param array $posted Posted data.
+	 * @return float
+	 */
+	public static function amount( array $s, array $posted ) {
+		$amount = (float) $s['pay_amount'];
+		if ( '' !== $s['pay_field'] && isset( $posted[ $s['pay_field'] ] ) ) {
+			foreach ( array_filter( (array) $posted[ $s['pay_field'] ], 'is_scalar' ) as $v ) {
+				$amount += FStudio_Field::parse_price( $v );
+			}
+		}
+		return round( $amount, 2 );
+	}
+
+	private static function start_payment( $entry_id, $cf, array $s, array $methods, array $posted, $submission ) {
+		$amount = self::amount( $s, $posted );
+		if ( $amount <= 0 ) {
+			return; // Nothing to pay (e.g. a free option was chosen): the entry stays a plain entry.
+		}
+		$chosen = isset( self::$posted['fstudio-pay-method'] ) ? (string) self::$posted['fstudio-pay-method'] : '';
+		$method = isset( $methods[ $chosen ] ) ? $chosen : (string) key( $methods );
+		$email  = '';
+		foreach ( (array) $cf->scan_form_tags( array( 'basetype' => 'email' ) ) as $tag ) {
+			if ( isset( $posted[ $tag->name ] ) && is_scalar( $posted[ $tag->name ] ) && is_email( (string) $posted[ $tag->name ] ) ) {
+				$email = (string) $posted[ $tag->name ];
+				break;
+			}
+		}
+		$item = '' !== $s['pay_item'] && function_exists( 'wpcf7_mail_replace_tags' ) ? wpcf7_mail_replace_tags( $s['pay_item'] ) : $s['pay_item'];
+		$item = trim( wp_strip_all_tags( (string) $item ) );
+		$url  = FStudio_Payments::start(
+			$entry_id,
+			$method,
+			array(
+				'amount'     => $amount,
+				'currency'   => '' !== $s['pay_currency'] ? $s['pay_currency'] : FStudio_Settings::get( 'currency' ),
+				'item'       => '' !== $item ? $item : $cf->title(),
+				'email'      => $email,
+				'return_url' => $s['pay_return'],
+				'back_url'   => (string) $submission->get_meta( 'url' ),
+				'notify'     => $s['pay_notify'],
+			)
+		);
+		if ( is_wp_error( $url ) ) {
+			self::$pay_error = $url->get_error_message();
+		} else {
+			self::$pay_url = $url;
+		}
+	}
+
+	/**
+	 * Sends the payment page address back to the browser (assets/js/cf7.js goes there).
+	 *
+	 * @param array $response Contact Form 7's response.
+	 * @param array $result   Submission result.
+	 * @return array
+	 */
+	public static function feedback( $response, $result ) {
+		if ( '' !== self::$pay_url ) {
+			$response['fstudio_pay_url'] = self::$pay_url;
+			$response['message']         = __( 'Thank you! Taking you to the secure payment page…', 'plugova-form-studio' );
+		} elseif ( '' !== self::$pay_error ) {
+			/* translators: %s: error from the payment provider */
+			$response['message'] = trim( ( isset( $response['message'] ) ? (string) $response['message'] : '' ) . ' ' . sprintf( __( 'The payment could not be started (%s). Please contact us to pay.', 'plugova-form-studio' ), self::$pay_error ) );
+		}
+		return $response;
 	}
 
 	/**

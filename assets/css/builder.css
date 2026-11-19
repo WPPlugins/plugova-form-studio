@@ -218,6 +218,14 @@
 	color: var(--fs-muted);
 	pointer-events: none;
 }
+/* Phone with country picker, and the Country field. */
+.fs-b-phone { display: flex; align-items: stretch; width: 100%; }
+.fs-b-phone-cc { display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; border: 1px solid #cfd4db; border-right: 0; border-radius: 6px 0 0 6px; background: #f8fafc; color: #334155; font-size: 13px; white-space: nowrap; }
+.fs-b-field .fs-b-phone input[type="text"] { border-radius: 0 6px 6px 0; min-width: 0; }
+.fs-b-country { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; padding: 7px 10px; border: 1px solid #cfd4db; border-radius: 6px; background: #fff; color: #334155; pointer-events: none; }
+.fs-b-country .dashicons { margin-left: auto; color: #94a3b8; font-size: 16px; width: 16px; height: 16px; }
+.fs-b-size-small .fs-b-phone, .fs-b-size-small .fs-b-country { max-width: 30%; }
+.fs-b-size-medium .fs-b-phone, .fs-b-size-medium .fs-b-country { max-width: 62%; }
 .fs-b-size-small input[type="text"], .fs-b-size-small select { max-width: 30%; }
 .fs-b-size-medium input[type="text"], .fs-b-size-medium select { max-width: 62%; }
 .fs-b-type-name input[type="text"], .fs-b-type-address input[type="text"], .fs-b-type-email .fs-b-row input[type="text"] { max-width: 100%; }

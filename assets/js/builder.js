@@ -295,8 +295,19 @@
 		var body = null;
 
 		switch ( f.type ) {
-			case 'text':
 			case 'phone':
+				if ( 'picker' === f.format ) {
+					var pc = ( B.countries || {} )[ f.default_country || B.siteCountry || 'us' ];
+					body = '<div class="fs-b-phone"><span class="fs-b-phone-cc">' + ( pc ? '<span class="iti__flag iti__' + esc( f.default_country || B.siteCountry || 'us' ) + '"></span> +' + esc( pc[ 1 ] ) : '+' ) + '</span><input type="text" disabled' + ph + '></div>';
+					break;
+				}
+				body = '<input type="text" disabled' + ph + ( f.default ? ' value="' + esc( f.default ) + '"' : '' ) + '>';
+				break;
+			case 'country':
+				var cc = ( B.countries || {} )[ f.default_country ];
+				body = '<div class="fs-b-country">' + ( cc ? '<span class="iti__flag iti__' + esc( f.default_country ) + '"></span> ' + esc( cc[ 0 ] ) : '<span class="fs-b-muted">' + esc( f.placeholder || '' ) + '</span>' ) + '<span class="dashicons dashicons-arrow-down-alt2"></span></div>';
+				break;
+			case 'text':
 			case 'number':
 				body = '<input type="text" disabled' + ph + ( f.default ? ' value="' + esc( f.default ) + '"' : '' ) + '>';
 				break;

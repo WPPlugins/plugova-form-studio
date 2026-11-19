@@ -16,6 +16,9 @@ class FStudio_Admin_Forms_Table extends WP_List_Table {
 	/** @var array<int,int> */
 	private $counts = array();
 
+	/** @var array<int,int> */
+	private $unread = array();
+
 	public function __construct() {
 		parent::__construct(
 			array(
@@ -32,6 +35,7 @@ class FStudio_Admin_Forms_Table extends WP_List_Table {
 			'shortcode' => __( 'Shortcode', 'plugova-form-studio' ),
 			'entries'   => __( 'Entries', 'plugova-form-studio' ),
 			'date'      => __( 'Created', 'plugova-form-studio' ),
+			'actions'   => '<span class="screen-reader-text">' . esc_html__( 'Actions', 'plugova-form-studio' ) . '</span>',
 		);
 	}
 
@@ -64,6 +68,7 @@ class FStudio_Admin_Forms_Table extends WP_List_Table {
 
 		$this->items  = $query->posts;
 		$this->counts = FStudio_Entry_Store::counts_by_form();
+		$this->unread = FStudio_Entry_Store::unread_by_form();
 		$this->_column_headers = array( $this->get_columns(), array(), $this->get_sortable_columns(), 'title' );
 		$this->set_pagination_args(
 			array(
@@ -89,17 +94,44 @@ class FStudio_Admin_Forms_Table extends WP_List_Table {
 	}
 
 	protected function column_title( $post ) {
-		$edit    = FStudio_Admin::url( 'formstudio-builder', array( 'form_id' => $post->ID ) );
-		$nonce   = wp_create_nonce( 'fstudio_form_' . $post->ID );
-		$action  = admin_url( 'admin-post.php?action=fstudio_form_action&form_id=' . $post->ID . '&_wpnonce=' . $nonce );
-		$actions = array(
-			'edit'      => '<a href="' . esc_url( $edit ) . '">' . esc_html__( 'Edit', 'plugova-form-studio' ) . '</a>',
-			'entries'   => '<a href="' . esc_url( FStudio_Admin::url( 'formstudio-entries', array( 'form_id' => $post->ID ) ) ) . '">' . esc_html__( 'Entries', 'plugova-form-studio' ) . '</a>',
-			'preview'   => '<a href="' . esc_url( home_url( '/?fstudio_preview=' . $post->ID ) ) . '" target="_blank">' . esc_html__( 'Preview', 'plugova-form-studio' ) . '</a>',
-			'duplicate' => '<a href="' . esc_url( $action . '&do=duplicate' ) . '">' . esc_html__( 'Duplicate', 'plugova-form-studio' ) . '</a>',
-			'trash'     => '<a class="submitdelete" href="' . esc_url( $action . '&do=trash' ) . '" onclick="return confirm(\'' . esc_js( __( 'Move this form to the trash? Its entries are kept.', 'plugova-form-studio' ) ) . '\')">' . esc_html__( 'Trash', 'plugova-form-studio' ) . '</a>',
+		$edit   = FStudio_Admin::url( 'formstudio-builder', array( 'form_id' => $post->ID ) );
+		$form   = FStudio_Form_Store::get( $post->ID );
+		$fields = 0;
+		foreach ( $form ? $form['fields'] : array() as $f ) {
+			$obj = formstudio()->fields->get( $f['type'] );
+			$fields += ( ! $obj || $obj->has_input ) ? 1 : 0;
+		}
+		$modified = strtotime( $post->post_modified_gmt . ' UTC' );
+		$meta     = array(
+			/* translators: %s: number of fields */
+			sprintf( _n( '%s field', '%s fields', $fields, 'plugova-form-studio' ), number_format_i18n( $fields ) ),
+			/* translators: %s: time since the form was saved, e.g. "3 days" */
+			sprintf( __( 'Updated %s ago', 'plugova-form-studio' ), human_time_diff( $modified ) ),
 		);
-		return '<strong><a class="row-title" href="' . esc_url( $edit ) . '">' . esc_html( $post->post_title ? $post->post_title : __( '(no title)', 'plugova-form-studio' ) ) . '</a></strong>' . $this->row_actions( $actions );
+		return '<a class="row-title" href="' . esc_url( $edit ) . '">' . esc_html( $post->post_title ? $post->post_title : __( '(no title)', 'plugova-form-studio' ) ) . '</a>'
+			. '<div class="fs-row-meta">' . esc_html( implode( ' · ', $meta ) ) . '</div>';
+	}
+
+	/**
+	 * Always-visible icon buttons (the usual hover links made rows tall and uneven).
+	 *
+	 * @param WP_Post $post Form post.
+	 * @return string
+	 */
+	protected function column_actions( $post ) {
+		$action  = admin_url( 'admin-post.php?action=fstudio_form_action&form_id=' . $post->ID . '&_wpnonce=' . wp_create_nonce( 'fstudio_form_' . $post->ID ) );
+		$buttons = array(
+			array( FStudio_Admin::url( 'formstudio-builder', array( 'form_id' => $post->ID ) ), __( 'Edit', 'plugova-form-studio' ), 'edit', '' ),
+			array( FStudio_Admin::url( 'formstudio-entries', array( 'form_id' => $post->ID ) ), __( 'Entries', 'plugova-form-studio' ), 'list-view', '' ),
+			array( home_url( '/?fstudio_preview=' . $post->ID ), __( 'Preview', 'plugova-form-studio' ), 'visibility', ' target="_blank" rel="noopener"' ),
+			array( $action . '&do=duplicate', __( 'Duplicate', 'plugova-form-studio' ), 'admin-page', '' ),
+			array( $action . '&do=trash', __( 'Move to trash', 'plugova-form-studio' ), 'trash', ' onclick="return confirm(\'' . esc_js( __( 'Move this form to the trash? Its entries are kept.', 'plugova-form-studio' ) ) . '\')"' ),
+		);
+		$out = '<div class="fs-row-buttons">';
+		foreach ( $buttons as $b ) {
+			$out .= '<a class="fs-icon-btn' . ( 'trash' === $b[2] ? ' is-danger' : '' ) . '" href="' . esc_url( $b[0] ) . '" title="' . esc_attr( $b[1] ) . '" aria-label="' . esc_attr( $b[1] ) . '"' . $b[3] . '><span class="dashicons dashicons-' . esc_attr( $b[2] ) . '" aria-hidden="true"></span></a>';
+		}
+		return $out . '</div>';
 	}
 
 	protected function column_shortcode( $post ) {
@@ -108,11 +140,26 @@ class FStudio_Admin_Forms_Table extends WP_List_Table {
 	}
 
 	protected function column_entries( $post ) {
-		$n = isset( $this->counts[ $post->ID ] ) ? $this->counts[ $post->ID ] : 0;
-		return '<a class="fs-count' . ( $n ? '' : ' is-zero' ) . '" href="' . esc_url( FStudio_Admin::url( 'formstudio-entries', array( 'form_id' => $post->ID ) ) ) . '">' . esc_html( number_format_i18n( $n ) ) . '</a>';
+		$n      = isset( $this->counts[ $post->ID ] ) ? $this->counts[ $post->ID ] : 0;
+		$unread = isset( $this->unread[ $post->ID ] ) ? $this->unread[ $post->ID ] : 0;
+		$html   = '<a class="fs-count' . ( $n ? '' : ' is-zero' ) . '" href="' . esc_url( FStudio_Admin::url( 'formstudio-entries', array( 'form_id' => $post->ID ) ) ) . '">' . esc_html( number_format_i18n( $n ) ) . '</a>';
+		if ( $unread ) {
+			/* translators: %s: number of unread entries */
+			$html .= ' <a class="fs-unread-pill" href="' . esc_url( FStudio_Admin::url( 'formstudio-entries', array( 'form_id' => $post->ID, 'status' => 'unread' ) ) ) . '">' . esc_html( sprintf( __( '%s new', 'plugova-form-studio' ), number_format_i18n( $unread ) ) ) . '</a>';
+		}
+		return $html;
 	}
 
 	protected function column_date( $post ) {
-		return esc_html( get_the_date( '', $post ) );
+		return '<span class="fs-muted">' . esc_html( get_the_date( '', $post ) ) . '</span>';
+	}
+
+	/**
+	 * Row count for the toolbar.
+	 *
+	 * @return int
+	 */
+	public function total_items() {
+		return (int) $this->get_pagination_arg( 'total_items' );
 	}
 }

@@ -1,0 +1,55 @@
+/*
+ * Form Studio phone picker and country dropdown (Form Studio and Contact Form 7 forms).
+ * Colours follow Form Studio's form variables where they exist.
+ */
+
+/* Phone: the intl-tel-input wrapper takes the field's width and size. */
+.fs-iti { display: block; width: 100%; }
+.fs-iti input[type="tel"] { width: 100%; max-width: none !important; }
+.fs-iti.fs-size-small { max-width: 260px; }
+.fs-iti.fs-size-medium { max-width: 480px; }
+.wpcf7-form-control-wrap .fs-iti input[type="tel"] { box-sizing: border-box; }
+@media (max-width: 600px) {
+	.fs-iti.fs-size-small, .fs-iti.fs-size-medium { max-width: none; }
+}
+
+/* Country: a button that shows the chosen flag, and a searchable list. */
+.fs-csel { position: relative; width: 100%; }
+.fs-container .fs-csel { max-width: 480px; }
+.fs-csel-native {
+	position: absolute !important; left: 0; bottom: 0; width: 1px !important; height: 1px !important;
+	min-height: 0 !important; padding: 0 !important; margin: 0 !important; border: 0 !important;
+	opacity: 0; pointer-events: none; overflow: hidden;
+}
+.fs-csel-btn {
+	position: relative; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px;
+	margin: 0; padding: 10px 40px 10px 12px; text-align: left; font: inherit; font-size: 16px; line-height: 1.4;
+	color: var(--fs-input-text, inherit); background: var(--fs-input-bg, #fff);
+	border: 1px solid var(--fs-border, #cfd4db); border-radius: var(--fs-radius, 6px); cursor: pointer; box-shadow: none;
+}
+.fs-csel-btn::after {
+	content: ""; position: absolute; right: 16px; top: 50%; width: 7px; height: 7px; margin-top: -6px;
+	border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); opacity: .55;
+}
+.fs-csel.is-open .fs-csel-btn::after { transform: rotate(-135deg); margin-top: -2px; }
+.fs-csel-btn:focus { outline: none; border-color: var(--fs-border-focus, #2f6fed); box-shadow: 0 0 0 3px rgba(47, 111, 237, .2); }
+.fs-csel-btn.is-invalid { border-color: var(--fs-error, #c62828); }
+.fs-csel-placeholder { color: var(--fs-muted, #6b7280); }
+.fs-csel-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fs-csel .iti__flag { flex-shrink: 0; }
+.fs-csel-pop {
+	position: absolute; z-index: 100000; left: 0; right: 0; top: calc(100% + 4px);
+	background: #fff; border: 1px solid #d1d5db; border-radius: 10px; box-shadow: 0 12px 32px rgba(15, 23, 42, .14); overflow: hidden;
+}
+.fs-csel-pop[hidden] { display: none; }
+.fs-csel-search {
+	display: block; width: 100%; box-sizing: border-box; margin: 0; padding: 11px 12px; font: inherit; font-size: 15px;
+	border: 0 !important; border-bottom: 1px solid #eef0f3 !important; border-radius: 0 !important; box-shadow: none !important; outline: none; background: #fff;
+}
+.fs-csel-list { list-style: none; margin: 0; padding: 4px 0; max-height: 264px; overflow-y: auto; }
+.fs-csel-list li { display: flex; align-items: center; gap: 10px; margin: 0; padding: 8px 12px; cursor: pointer; color: #1f2937; font-size: 15px; line-height: 1.35; }
+.fs-csel-list li[hidden] { display: none; }
+.fs-csel-list li.is-active, .fs-csel-list li:hover { background: #eef3fe; }
+.fs-csel-list li[aria-selected="true"] { font-weight: 600; }
+.fs-csel-empty { padding: 12px; color: #6b7280; font-size: 14px; }
+.fs-csel-empty[hidden] { display: none; }

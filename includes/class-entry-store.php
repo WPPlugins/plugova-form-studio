@@ -265,6 +265,34 @@ class FStudio_Entry_Store {
 		return $out;
 	}
 
+	/**
+	 * Unread active entry count per form.
+	 *
+	 * @return array<int,int>
+	 */
+	public static function unread_by_form() {
+		global $wpdb;
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT form_id, COUNT(*) AS n FROM %i WHERE status = 'active' AND is_read = 0 GROUP BY form_id", self::t( 'entries' ) ), ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- The plugin's own entry tables; WordPress has no API for them.
+		$out  = array();
+		foreach ( $rows as $r ) {
+			$out[ (int) $r['form_id'] ] = (int) $r['n'];
+		}
+		return $out;
+	}
+
+	/**
+	 * Entries waiting for a hosted checkout payment, newest first.
+	 *
+	 * @param int $max_age Seconds back to look.
+	 * @param int $limit   Maximum number of IDs.
+	 * @return int[]
+	 */
+	public static function pending_payment_ids( $max_age, $limit ) {
+		global $wpdb;
+		$since = gmdate( 'Y-m-d H:i:s', time() - (int) $max_age );
+		return array_map( 'intval', $wpdb->get_col( $wpdb->prepare( "SELECT id FROM %i WHERE payment_status = 'pending' AND status = 'active' AND created_at >= %s ORDER BY id DESC LIMIT %d", self::t( 'entries' ), $since, (int) $limit ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- The plugin's own entry tables; WordPress has no API for them.
+	}
+
 	public static function count_for_form( $form_id ) {
 		$by_form = self::counts_by_form();
 		return isset( $by_form[ $form_id ] ) ? $by_form[ $form_id ] : 0;

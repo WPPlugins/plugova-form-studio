@@ -23,6 +23,7 @@ class FStudio_Renderer {
 	public function register_assets() {
 		wp_register_style( 'fstudio-front', FSTUDIO_URL . 'assets/css/frontend.css', array(), FSTUDIO_VERSION );
 		wp_register_script( 'fstudio-front', FSTUDIO_URL . 'assets/js/frontend.js', array(), FSTUDIO_VERSION, true );
+		FStudio_Countries::register_assets(); // Phone picker and country list; fields enqueue them when used.
 		wp_localize_script(
 			'fstudio-front',
 			'fstudioFront',
