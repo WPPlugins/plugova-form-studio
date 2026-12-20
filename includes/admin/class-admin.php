@@ -24,6 +24,7 @@ class FStudio_Admin {
 		add_action( 'admin_post_fstudio_export_forms', array( 'FStudio_Admin_Tools', 'export' ) );
 		add_action( 'admin_post_fstudio_import_forms', array( 'FStudio_Admin_Tools', 'import' ) );
 		add_action( 'wp_ajax_fstudio_save_form', array( 'FStudio_Admin_Builder', 'ajax_save' ) );
+		add_action( 'wp_ajax_fstudio_create_page', array( 'FStudio_Admin_Builder', 'ajax_create_page' ) );
 	}
 
 	public function menu() {
@@ -33,8 +34,9 @@ class FStudio_Admin {
 		add_submenu_page( 'formstudio', __( 'All Forms', 'plugova-form-studio' ), __( 'All Forms', 'plugova-form-studio' ), $cap, 'formstudio', array( $this, 'forms_page' ) );
 		add_submenu_page( 'formstudio', __( 'Add New Form', 'plugova-form-studio' ), __( 'Add New', 'plugova-form-studio' ), $cap, 'formstudio-new', array( $this, 'new_page' ) );
 
-		$counts = FStudio_Entry_Store::counts();
-		$badge  = ! empty( $counts['unread'] ) ? ' <span class="awaiting-mod">' . (int) $counts['unread'] . '</span>' : '';
+		// Only for people who see the menu: this runs on every admin page.
+		$unread = current_user_can( $cap ) ? FStudio_Entry_Store::unread_count() : 0;
+		$badge  = $unread ? ' <span class="awaiting-mod">' . (int) $unread . '</span>' : '';
 		add_submenu_page( 'formstudio', __( 'Entries', 'plugova-form-studio' ), __( 'Entries', 'plugova-form-studio' ) . $badge, $cap, 'formstudio-entries', array( 'FStudio_Admin_Entries', 'page' ) );
 
 		/**
@@ -152,7 +154,7 @@ class FStudio_Admin {
 				<a class="fs-brand" href="<?php echo esc_url( self::url( 'formstudio' ) ); ?>">
 					<span class="fs-brand-mark"><span class="dashicons dashicons-feedback"></span></span>
 					<span class="fs-brand-name">Form Studio</span>
-					<span class="fs-brand-tier<?php echo $pro ? ' is-pro' : ''; ?>"><?php echo $pro ? 'PRO' : 'LITE'; ?></span>
+					<span class="fs-brand-tier<?php echo $pro ? ' is-pro' : ''; ?>"><?php echo $pro ? esc_html__( 'PRO', 'plugova-form-studio' ) : esc_html__( 'LITE', 'plugova-form-studio' ); ?></span>
 				</a>
 				<nav class="fs-nav" aria-label="<?php esc_attr_e( 'Form Studio', 'plugova-form-studio' ); ?>">
 					<?php foreach ( self::nav() as $slug => $label ) : ?>

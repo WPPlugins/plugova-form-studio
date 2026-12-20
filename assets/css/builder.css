@@ -218,6 +218,8 @@
 	color: var(--fs-muted);
 	pointer-events: none;
 }
+/* WordPress gives dropdowns a taller line; keep them the height of the other boxes. */
+.fs-b-field select { line-height: 20px; padding-right: 28px; }
 /* Phone with country picker, and the Country field. */
 .fs-b-phone { display: flex; align-items: stretch; width: 100%; }
 .fs-b-phone-cc { display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; border: 1px solid #cfd4db; border-right: 0; border-radius: 6px 0 0 6px; background: #f8fafc; color: #334155; font-size: 13px; white-space: nowrap; }
@@ -235,6 +237,12 @@
 .fs-b-address { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; }
 .fs-b-address .is-full { grid-column: 1 / -1; }
 .fs-b-choices-preview { margin: 0; padding: 0; list-style: none; }
+/* Previews look like the live form but can't be used: a click selects the field. */
+.fs-b-field input, .fs-b-field select, .fs-b-field textarea, .fs-b-field label, .fs-b-field .fs-b-html { pointer-events: none; } /* A click selects the field; links in an HTML block don't open. */
+.fs-b-field input[type="checkbox"], .fs-b-field input[type="radio"] { accent-color: var(--fs-accent); margin: 0; }
+.fs-b-field select.has-value { color: var(--fs-text); }
+/* Add-on previews that still use disabled controls get the same look. */
+.fs-b-field input:disabled, .fs-b-field select:disabled, .fs-b-field textarea:disabled { background-color: #fff; color: var(--fs-muted); opacity: 1; }
 .fs-b-choices-preview li { margin: 0 0 6px; display: flex; align-items: center; gap: 6px; }
 .fs-b-layout-inline { display: flex; flex-wrap: wrap; gap: 4px 18px; }
 .fs-b-layout-columns2 { display: grid; grid-template-columns: 1fr 1fr; }
@@ -487,6 +495,58 @@
 .fs-b-modal-box h2 { margin-top: 0; }
 .fs-b-embed-code { display: flex; align-items: center; gap: 8px; background: #f3f4f6; border-radius: 6px; padding: 10px 12px; }
 .fs-b-embed-code code { flex: 1; background: none; font-size: 14px; }
+.fs-b-embed-page { display: flex; align-items: center; gap: 14px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--fs-border); }
+.fs-b-embed-page > div { flex: 1; }
+.fs-b-embed-page strong { display: block; color: var(--fs-text); margin-bottom: 2px; }
+.fs-b-embed-page span { color: var(--fs-muted); font-size: 13px; }
+.fs-b-embed-page .fs-b-sbtn { white-space: nowrap; }
+.fs-b-embed-done { margin: 10px 0 0; padding: 9px 12px; border-radius: 6px; background: #ecfdf5; color: #065f46; font-size: 13px; }
+.fs-b-embed-done.is-error { background: #fef2f2; color: #991b1b; }
+.fs-b-embed-done a { font-weight: 600; }
+
+/* ------------------------------------------------------------------ Test tab */
+.fs-b-test-side { overflow-y: auto; }
+.fs-b-test-intro { padding: 18px 18px 16px; border-bottom: 1px solid var(--fs-border); }
+.fs-b-test-intro h2 { margin: 0 0 6px; font-size: 16px; }
+.fs-b-test-intro p { margin: 0 0 10px; color: var(--fs-muted); }
+.fs-b-test-safe, .fs-b-test-note, .fs-b-test-empty { display: flex; gap: 8px; align-items: flex-start; }
+.fs-b-test-safe { padding: 9px 10px; border-radius: 8px; background: #ecfdf5; color: #065f46 !important; }
+.fs-b-test-safe .dashicons, .fs-b-test-note .dashicons { color: #059669; flex-shrink: 0; }
+.fs-b-test-tools { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; }
+.fs-b-devices { display: inline-flex; padding: 3px; gap: 2px; background: #f1f5f9; border-radius: 8px; }
+.fs-b-devices button { border: 0; background: none; padding: 5px 9px; border-radius: 6px; color: var(--fs-muted); cursor: pointer; line-height: 1; }
+.fs-b-devices button:hover { color: var(--fs-text); }
+.fs-b-devices button.is-active { background: #fff; color: var(--fs-accent); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+.fs-b-devices button:focus { outline: none; box-shadow: none; }
+.fs-b-devices button:focus-visible { outline: 2px solid var(--fs-accent); outline-offset: 1px; }
+.fs-b-test-report { padding: 16px 18px 24px; }
+.fs-b-test-report h3 { margin: 0 0 12px; font-size: 14px; }
+.fs-b-test-empty { color: var(--fs-muted); margin: 0; }
+.fs-b-test-empty .dashicons { color: #94a3b8; flex-shrink: 0; }
+.fs-b-test-block { margin-bottom: 16px; }
+.fs-b-test-block h4 { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--fs-muted); }
+.fs-b-test-block h4 .dashicons { font-size: 16px; width: 16px; height: 16px; }
+.fs-b-test-block p { margin: 0; }
+.fs-b-test-entry { margin: 0; border: 1px solid var(--fs-border); border-radius: 8px; overflow: hidden; }
+.fs-b-test-entry dt { padding: 7px 10px 0; font-size: 12px; color: var(--fs-muted); }
+.fs-b-test-entry dd { margin: 0; padding: 2px 10px 8px; border-bottom: 1px solid #eef0f3; word-break: break-word; white-space: pre-line; }
+.fs-b-test-entry dd:last-child { border-bottom: 0; }
+.fs-b-test-entry dd.is-blank { color: #94a3b8; font-style: italic; }
+.fs-b-test-mail { padding: 9px 10px; border: 1px solid var(--fs-border); border-radius: 8px; margin-bottom: 6px; word-break: break-word; }
+.fs-b-test-mail strong { display: block; margin-bottom: 3px; }
+.fs-b-test-mail span { color: var(--fs-muted); }
+.fs-b-test-mail.is-off, .fs-b-test-mail.is-skipped { background: #f8fafc; }
+.fs-b-test-warn { color: #92400e; }
+.fs-b-test-error { color: #b91c1c; margin: 0; }
+.fs-b-test-note { color: var(--fs-muted); font-size: 12px; margin: 4px 0 0; }
+.fs-b-test-wrap { flex: 1; min-width: 0; display: flex; justify-content: center; padding: 20px; background: var(--fs-bg); overflow: auto; }
+.fs-b-test-frame { position: relative; width: 100%; height: 100%; min-height: 480px; background: #fff; border: 1px solid var(--fs-border); border-radius: 10px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,.06); transition: width .2s ease; }
+.fs-b-test-frame[data-device="tablet"] { width: 768px; max-width: 100%; }
+.fs-b-test-frame[data-device="phone"] { width: 390px; max-width: 100%; }
+.fs-b-test-frame iframe { display: block; width: 100%; height: 100%; border: 0; }
+.fs-b-test-loading { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(255,255,255,.75); }
+.fs-b-test-frame.is-loading .fs-b-test-loading { display: flex; }
+.fs-b-test-loading .spinner { float: none; margin: 0; }
 
 @media (max-width: 960px) {
 	.fs-b-brand span:last-child, .fs-b-tbtn-text { display: none; }
@@ -501,4 +561,21 @@
 	.fs-b-canvas-wrap, .fs-b-settings-wrap { padding: 16px; }
 	.fs-b-canvas, .fs-b-settings { padding: 18px 16px; }
 	.fs-b-settings .fs-b-tag-btn { left: auto; right: 4px; }
+}
+
+/* Dropdowns: the open list matches the rest of Form Studio in browsers with customizable selects
+   (Chrome, Edge, Opera, Samsung Internet); other browsers keep their own list. */
+@supports (appearance: base-select) {
+	.fs-builder select:not([multiple], [size]),
+	.fs-builder select:not([multiple], [size])::picker(select) { appearance: base-select; }
+	.fs-builder select:not([multiple], [size]) { display: inline-flex; align-items: center; gap: 8px; background-image: none; cursor: pointer; padding-right: 10px; }
+	.fs-builder select:not([multiple], [size])::picker-icon { content: ""; display: block; flex: none; width: 12px; height: 8px; margin-inline-start: auto; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 12px 8px no-repeat; transition: rotate .15s; }
+	.fs-builder select:not([multiple], [size]):open::picker-icon { rotate: 180deg; }
+	.fs-builder select:not([multiple], [size])::picker(select) { position-try-order: normal; /* Open below; above only when it doesn't fit. */ margin-block: 4px; padding: 4px; border: 1px solid #d1d5db; border-radius: 10px; background: #fff; color: var(--fs-text); box-shadow: 0 12px 32px rgba(15, 23, 42, .14); max-height: min(320px, 60vh); }
+	.fs-builder select:not([multiple], [size]) option { display: flex; align-items: center; gap: 10px; min-height: 0; padding: 7px 10px; border-radius: 6px; color: var(--fs-text); font-size: 13px; line-height: 1.35; cursor: pointer; white-space: nowrap; }
+	.fs-builder select:not([multiple], [size]) option:hover, .fs-builder select:not([multiple], [size]) option:focus-visible { background: var(--fs-accent-soft); outline: none; }
+	.fs-builder select:not([multiple], [size]) option:checked { color: var(--fs-accent); font-weight: 600; }
+	.fs-builder select:not([multiple], [size]) option::checkmark { order: 1; margin-inline-start: auto; padding-inline-start: 12px; color: var(--fs-accent); }
+	.fs-builder select:not([multiple], [size]) option:disabled { color: #9ca3af; cursor: default; }
+	.fs-builder select:not([multiple], [size]) optgroup { padding: 4px 0; font-weight: 600; color: #64748b; }
 }

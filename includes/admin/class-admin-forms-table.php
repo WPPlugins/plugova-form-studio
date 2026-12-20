@@ -63,6 +63,7 @@ class FStudio_Admin_Forms_Table extends WP_List_Table {
 				'orderby'        => $orderby,
 				'order'          => $order,
 				's'              => $search,
+				'search_columns' => array( 'post_title' ), // Not the form data, where "email" matches almost every form.
 			)
 		);
 

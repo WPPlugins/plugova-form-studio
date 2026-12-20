@@ -2,9 +2,9 @@
 Contributors: plugova
 Tags: contact form, form builder, form entries, feedback form, survey
 Requires at least: 6.2
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.2.0
+Stable tag: 1.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -21,6 +21,7 @@ Already using Contact Form 7? Form Studio also saves its submissions, blocks its
 * **Every form entry is saved, in the free plugin.** Unlimited forms and unlimited entries, with search, read and unread, trash and "resend notification" on each entry. You never depend on an email arriving.
 * **Spam protection that works on cached pages.** A hidden honeypot and a minimum fill time stop most bots without bothering visitors, and forms keep working behind page caches (LiteSpeed, WP Rocket, Cloudflare): when a cached page's security token has expired, the form gets a fresh one and sends again by itself. Add Google reCAPTCHA v2 or v3 for more.
 * **A modern drag and drop form builder.** Drag fields in, see the form as visitors will, and change labels, placeholders, required fields and field sizes in place.
+* **Test before you publish.** The builder's Test tab lets you fill in your form at computer, tablet and phone sizes, and shows what would happen: the entry, each email and what visitors see next. Nothing is saved, sent or charged.
 * **Payments without an add-on.** Contact Form 7 forms can take Stripe or PayPal payments: a fixed amount or the price of the option a visitor picks. Visitors pay on Stripe's or PayPal's own secure page, and each entry shows whether it is paid.
 * **Ready for international visitors.** A country list with flags and search, and phone numbers with a flag and dial code picker, saved in the full international format (+44 7911 123456).
 * **No surprises.** No ads in your dashboard, no tracking, no account to create. Features of the optional Pro add-on are clearly marked.
@@ -54,7 +55,7 @@ Ready to switch? Form Studio → Tools → Copy forms from Contact Form 7 create
 = Contact form and form builder features =
 
 * 14 fields: single line text, paragraph, email (with confirmation), name, phone (optionally with country flags and dial codes), number, dropdown, multiple choice, checkboxes, country (with flags and search), consent (GDPR) checkbox, hidden, section heading and HTML block.
-* Ready-made templates: contact form, feedback survey and blank.
+* Ready-made templates: contact form, feedback survey, support request, quote request, newsletter signup, callback request and blank.
 * Email notifications to you and to the person who filled in the form, with smart tags such as {all_fields}, {field:3}, {form_title}, {user_email} and {query:utm_source} for campaign tracking.
 * After sending: a thank-you message, another page, or any URL.
 * Form block for the block editor, and the [formstudio id="123"] shortcode for classic pages, widgets and page builders.
@@ -107,11 +108,11 @@ Only if you turn on reCAPTCHA; see External services below. Otherwise everything
 
 = How do I add a form to a page? =
 
-Use the "Form Studio form" block, or copy the shortcode from Form Studio → All Forms.
+Use the "Form Studio form" block, or copy the shortcode from Form Studio → All Forms. You can also click Embed → Create page in the form builder to get a draft page with the form on it.
 
 = Does it work with Contact Form 7? =
 
-Yes. With Contact Form 7 active, each of its forms gets a "Form Studio" tab in the Contact Form 7 editor. Submissions are saved in Form Studio → Entries and a honeypot and time trap block spam, both on by default; you can also add a reCAPTCHA v2 checkbox and a page to redirect to after sending. Fields that Contact Form 7 marks do-not-store, and forms with `do_not_store: true`, are never saved.
+Yes. With Contact Form 7 active, each of its forms gets a "Form Studio" tab in the Contact Form 7 editor. Submissions are saved in Form Studio → Entries and a honeypot and time trap block spam, both on by default; you can also add a reCAPTCHA v2 checkbox and a page to redirect to after sending. Fields that Contact Form 7 marks do-not-store are never saved. Forms with `do_not_store: true` are not saved either, unless they take a payment: a payment needs its entry.
 
 = Can Contact Form 7 forms take payments? =
 
@@ -200,6 +201,25 @@ JavaScript
 
 == Changelog ==
 
+= 1.3.0 =
+* New: a Test tab in the form builder. Fill in your form as a visitor would, with your unsaved changes, at computer, tablet or phone size, and see what would happen: the entry, each email with its recipients and subject, any payment, and the next step. Nothing is saved, sent or charged.
+* New: Create page in the Embed dialog makes a draft page with your form on it.
+* New: four templates: support request, quote request, newsletter signup and callback request.
+* New: an empty form's Entries screen explains what happens next, with buttons to try the form and to add it to a page.
+* Improved: drop-down lists in the admin, the builder and your forms open in the plugin's own style (in Chrome and Edge; other browsers keep their usual list).
+* Improved: field previews in the builder look like the real form, and dates in the Forms list stay on one line.
+* Security: only people who can manage Form Studio can create or change forms. Before, Editors and Authors could change them through WordPress's XML-RPC interface.
+* Security: Contact Form 7 payments only charge the prices set in a drop-down, radio button, checkbox or number field. A price taken from a hidden or text field could be changed by visitors.
+* Security: the builder's preview of HTML blocks keeps only web, email and phone links.
+* Fixed: signed-in visitors paying through Contact Form 7 now see "Payment received" when they come back.
+* Fixed: PayPal payments are captured only once the payer has approved them, and each payment is recorded once, with one email.
+* Fixed: visitors no longer see the payment provider's error text; it stays in the entry's notes.
+* Fixed: the form preview showed the home page on sites that redirect their home page.
+* Fixed: Russian and Kazakh phone numbers typed without the leading 8 keep all their digits.
+* Fixed: the page address saved with entries on sites in a sub-folder, redirects that start with {site_url}, a failed form save that still said "Saved", and Forms search, which now looks at titles only.
+* Fixed: clicking a menu item, a settings tab or a button in Form Studio's admin no longer leaves a blue border around it. Keyboard users still see a focus ring.
+* Uninstall with "Delete all data" also removes Form Studio's temporary data, and on a network cleans every site that turned it on.
+
 = 1.2.0 =
 * New: Stripe and PayPal payments for Contact Form 7 forms. A fixed amount or the price from a field, payment on Stripe's or PayPal's secure page, entries marked paid once the provider confirms it, an hourly check for visitors who close the tab, and a "Check payment" button on the entry.
 * New: Payments settings tab with Stripe and PayPal keys, test/sandbox and live modes and a connection check.
@@ -223,6 +243,9 @@ JavaScript
 * First release.
 
 == Upgrade Notice ==
+
+= 1.3.0 =
+Security fixes: Editors could change forms through XML-RPC, and some Contact Form 7 payment setups let visitors change the price. Also adds a Test tab in the builder and four templates. Update recommended.
 
 = 1.2.0 =
 Adds Stripe and PayPal payments for Contact Form 7 forms, a Country field and phone fields with flags. Using Form Studio Pro? Update it to 1.1.2 as well.

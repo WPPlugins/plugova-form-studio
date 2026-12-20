@@ -127,8 +127,12 @@ class FStudio_Admin_CF7 {
 					<label for="fstudio-cf7-pay-amount"><?php esc_html_e( 'Amount', 'plugova-form-studio' ); ?></label>
 					<input type="number" id="fstudio-cf7-pay-amount" class="small-text" style="width:7em" name="fstudio_cf7[pay_amount]" min="0" step="0.01" value="<?php echo esc_attr( $s['pay_amount'] > 0 ? (string) $s['pay_amount'] : '' ); ?>">
 					<select name="fstudio_cf7[pay_currency]" aria-label="<?php esc_attr_e( 'Currency', 'plugova-form-studio' ); ?>">
-						<?php /* translators: %s: currency code, e.g. USD */ ?>
-						<option value=""><?php echo esc_html( sprintf( __( 'Site currency (%s)', 'plugova-form-studio' ), $site ) ); ?></option>
+						<option value="">
+							<?php
+							/* translators: %s: currency code, e.g. USD */
+							echo esc_html( sprintf( __( 'Site currency (%s)', 'plugova-form-studio' ), $site ) );
+							?>
+						</option>
 						<?php foreach ( FStudio_Settings::currencies() as $code => $name ) : ?>
 							<option value="<?php echo esc_attr( $code ); ?>" <?php selected( $s['pay_currency'], $code ); ?>><?php echo esc_html( $code . ' — ' . $name ); ?></option>
 						<?php endforeach; ?>
@@ -138,12 +142,21 @@ class FStudio_Admin_CF7 {
 					<label for="fstudio-cf7-pay-field"><?php esc_html_e( 'Plus the amount in field', 'plugova-form-studio' ); ?></label>
 					<select id="fstudio-cf7-pay-field" name="fstudio_cf7[pay_field]">
 						<option value=""><?php esc_html_e( '— None —', 'plugova-form-studio' ); ?></option>
-						<?php foreach ( $fields as $name => $info ) : ?>
-							<option value="<?php echo esc_attr( $name ); ?>" <?php selected( $s['pay_field'], $name ); ?>><?php echo esc_html( '[' . $name . '] ' . $info['label'] ); ?></option>
+						<?php
+						foreach ( $fields as $name => $info ) :
+							// Only fields whose answer is checked can set the price (see FStudio_CF7::price_choices()).
+							$can_price = in_array( $info['cf7_type'], FStudio_CF7::PRICE_TYPES, true );
+							if ( ! $can_price && $s['pay_field'] !== $name ) {
+								continue;
+							}
+							/* translators: %s: field name and label */
+							$label = $can_price ? '[' . $name . '] ' . $info['label'] : sprintf( __( '%s (cannot set the price)', 'plugova-form-studio' ), '[' . $name . '] ' . $info['label'] );
+							?>
+							<option value="<?php echo esc_attr( $name ); ?>" <?php selected( $s['pay_field'], $name ); ?>><?php echo esc_html( $label ); ?></option>
 						<?php endforeach; ?>
 					</select>
 				</p>
-				<p class="description"><?php esc_html_e( 'For prices people choose, use a drop-down such as [select plan "Basic|19" "Pro|49"]: visitors see the name, and the number after | is charged. Save the form after adding a field to see it here.', 'plugova-form-studio' ); ?></p>
+				<p class="description"><?php esc_html_e( 'For prices people choose, use a drop-down such as [select plan "Basic|19" "Pro|49"]: visitors see the name, and the number after | is charged. Radio buttons and checkboxes work the same way, and a number field charges what the visitor types (set its min: and max:). Save the form after adding a field to see it here.', 'plugova-form-studio' ); ?></p>
 				<p>
 					<label for="fstudio-cf7-pay-item"><?php esc_html_e( 'What they pay for', 'plugova-form-studio' ); ?></label>
 					<input type="text" id="fstudio-cf7-pay-item" class="regular-text" name="fstudio_cf7[pay_item]" value="<?php echo esc_attr( $s['pay_item'] ); ?>" placeholder="<?php echo esc_attr( $cf->title() ); ?>">

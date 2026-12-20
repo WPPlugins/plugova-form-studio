@@ -37,6 +37,9 @@ class FStudio_CF7 {
 	/** Form-tag types that never hold an answer worth saving. */
 	const SKIP_TYPES = array( 'submit', 'quiz', 'captchac', 'captchar', 'recaptcha', 'turnstile', 'response', 'count', 'stripe' );
 
+	/** Form-tag types that can add to a payment: choices with prices, or a number the visitor types. */
+	const PRICE_TYPES = array( 'select', 'radio', 'checkbox', 'number', 'range' );
+
 	/**
 	 * Our hidden fields from the submission being processed, taken out of
 	 * Contact Form 7's posted data so they are never mailed or stored.
@@ -472,22 +475,56 @@ class FStudio_CF7 {
 	 * Amount to charge: the fixed amount plus the number in the chosen field
 	 * (Contact Form 7's piped value, so "Gold|49" charges 49).
 	 *
-	 * @param array $s      Form settings.
-	 * @param array $posted Posted data.
+	 * @param array                  $s      Form settings.
+	 * @param array                  $posted Posted data.
+	 * @param WPCF7_ContactForm|null $cf     The form, to check the answer against the field's own choices.
 	 * @return float
 	 */
-	public static function amount( array $s, array $posted ) {
+	public static function amount( array $s, array $posted, $cf = null ) {
 		$amount = (float) $s['pay_amount'];
 		if ( '' !== $s['pay_field'] && isset( $posted[ $s['pay_field'] ] ) ) {
-			foreach ( array_filter( (array) $posted[ $s['pay_field'] ], 'is_scalar' ) as $v ) {
-				$amount += FStudio_Field::parse_price( $v );
+			$choices = self::price_choices( $cf, $s['pay_field'] );
+			if ( false !== $choices ) {
+				foreach ( array_filter( (array) $posted[ $s['pay_field'] ], 'is_scalar' ) as $v ) {
+					// A changed or typed-in answer is not one of the choices, so it adds nothing.
+					if ( null === $choices || in_array( (string) $v, $choices, true ) ) {
+						$amount += FStudio_Field::parse_price( $v );
+					}
+				}
 			}
 		}
 		return round( $amount, 2 );
 	}
 
+	/**
+	 * What a field may add to the price.
+	 *
+	 * Visitors can send any value, and not every Contact Form 7 version refuses values that are not
+	 * in the list, so a choice field only counts its own choices. A number field counts what was typed:
+	 * Contact Form 7 checks its min: and max:. Other fields (text, hidden…) never set the price.
+	 *
+	 * @param WPCF7_ContactForm|null $cf   Contact form.
+	 * @param string                 $name Field name.
+	 * @return string[]|null|false The allowed values, null for any number, or false when the field cannot set the price.
+	 */
+	public static function price_choices( $cf, $name ) {
+		if ( ! $cf || ! is_object( $cf ) || ! method_exists( $cf, 'scan_form_tags' ) ) {
+			return false;
+		}
+		$tags = (array) $cf->scan_form_tags( array( 'name' => (string) $name ) );
+		$tag  = $tags ? reset( $tags ) : null;
+		if ( ! $tag || ! in_array( (string) $tag->basetype, self::PRICE_TYPES, true ) ) {
+			return false;
+		}
+		if ( in_array( (string) $tag->basetype, array( 'number', 'range' ), true ) ) {
+			return null;
+		}
+		$choices = ( isset( $tag->pipes ) && $tag->pipes instanceof WPCF7_Pipes ) ? $tag->pipes->collect_afters() : (array) $tag->values;
+		return array_map( 'strval', $choices );
+	}
+
 	private static function start_payment( $entry_id, $cf, array $s, array $methods, array $posted, $submission ) {
-		$amount = self::amount( $s, $posted );
+		$amount = self::amount( $s, $posted, $cf );
 		if ( $amount <= 0 ) {
 			return; // Nothing to pay (e.g. a free option was chosen): the entry stays a plain entry.
 		}
@@ -534,8 +571,8 @@ class FStudio_CF7 {
 			$response['fstudio_pay_url'] = self::$pay_url;
 			$response['message']         = __( 'Thank you! Taking you to the secure payment page…', 'plugova-form-studio' );
 		} elseif ( '' !== self::$pay_error ) {
-			/* translators: %s: error from the payment provider */
-			$response['message'] = trim( ( isset( $response['message'] ) ? (string) $response['message'] : '' ) . ' ' . sprintf( __( 'The payment could not be started (%s). Please contact us to pay.', 'plugova-form-studio' ), self::$pay_error ) );
+			// The provider's own words (which can mention the site's keys) are only in the entry's notes.
+			$response['message'] = trim( ( isset( $response['message'] ) ? (string) $response['message'] : '' ) . ' ' . __( 'The payment could not be started. Please contact us to pay.', 'plugova-form-studio' ) );
 		}
 		return $response;
 	}

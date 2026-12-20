@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Plugova Form Studio – Drag and Drop Contact Form Builder
  * Description:       Drag and drop contact form builder with saved entries, spam protection and phone fields with flags. Adds Stripe and PayPal payments to Contact Form 7.
- * Version:           1.2.0
+ * Version:           1.3.0
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Author:            Plugova
@@ -36,7 +36,7 @@ if ( defined( 'FSTUDIO_FILE' ) || function_exists( 'formstudio' ) ) {
 	return;
 }
 
-define( 'FSTUDIO_VERSION', '1.2.0' );
+define( 'FSTUDIO_VERSION', '1.3.0' );
 define( 'FSTUDIO_DB_VERSION', '1' );
 define( 'FSTUDIO_FILE', __FILE__ );
 define( 'FSTUDIO_DIR', plugin_dir_path( __FILE__ ) );

@@ -20,6 +20,7 @@ class FStudio_Payments {
 	const STRIPE_API     = 'https://api.stripe.com/v1/';
 	const STRIPE_VERSION = '2024-06-20';
 	const CRON           = 'fstudio_check_pending_payments';
+	const LINK_LIFETIME  = 172800; // Return links work for two days, as long as the hourly check runs.
 
 	public static function init() {
 		add_filter( 'formstudio_settings_defaults', array( __CLASS__, 'defaults' ), 5 );
@@ -100,39 +101,49 @@ class FStudio_Payments {
 		if ( 'payments' !== $tab ) {
 			return $args;
 		}
+		$results = array();
 		if ( '' !== self::stripe_key() ) {
 			$account = self::stripe( 'GET', 'account' );
 			if ( isset( $account['error'] ) ) {
-				$args['fs_pay_stripe'] = 'x:' . $account['error']['message'];
+				$results['Stripe'] = array( false, (string) $account['error']['message'] );
 			} else {
-				$name                  = isset( $account['settings']['dashboard']['display_name'] ) ? $account['settings']['dashboard']['display_name'] : ( isset( $account['email'] ) ? $account['email'] : (string) ( isset( $account['id'] ) ? $account['id'] : '' ) );
-				$args['fs_pay_stripe'] = 'ok:' . $name;
+				$name              = isset( $account['settings']['dashboard']['display_name'] ) ? $account['settings']['dashboard']['display_name'] : ( isset( $account['email'] ) ? $account['email'] : (string) ( isset( $account['id'] ) ? $account['id'] : '' ) );
+				$results['Stripe'] = array( true, (string) $name );
 			}
 		}
 		if ( self::paypal_configured() ) {
-			$token                 = self::paypal_token( true );
-			$args['fs_pay_paypal'] = is_wp_error( $token ) ? 'x:' . $token->get_error_message() : 'ok:';
+			$token             = self::paypal_token( true );
+			$results['PayPal'] = is_wp_error( $token ) ? array( false, $token->get_error_message() ) : array( true, '' );
+		}
+		if ( $results ) {
+			// Kept for this admin only, not put in the address, so a link cannot show made-up messages.
+			set_transient( 'fstudio_pay_check_' . get_current_user_id(), $results, MINUTE_IN_SECONDS );
+			$args['fs_pay_checked'] = 1;
 		}
 		return $args;
 	}
 
 	public static function connection_notice() {
-		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only: the result of the connection test after saving.
-		foreach ( array( 'fs_pay_stripe' => 'Stripe', 'fs_pay_paypal' => 'PayPal' ) as $key => $name ) {
-			if ( ! isset( $_GET[ $key ] ) ) {
-				continue;
-			}
-			$msg = sanitize_text_field( wp_unslash( $_GET[ $key ] ) );
-			if ( 0 === strpos( $msg, 'ok:' ) ) {
-				$who = substr( $msg, 3 );
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only: whether to show the connection test that just ran.
+		if ( empty( $_GET['fs_pay_checked'] ) ) {
+			return;
+		}
+		$key     = 'fstudio_pay_check_' . get_current_user_id();
+		$results = get_transient( $key );
+		delete_transient( $key );
+		foreach ( is_array( $results ) ? $results : array() as $name => $result ) {
+			list( $ok, $detail ) = $result;
+			if ( $ok && '' !== $detail ) {
 				/* translators: 1: Stripe or PayPal, 2: account name */
-				FStudio_Admin::alert( 'success', '' !== $who ? sprintf( __( '%1$s connected: %2$s', 'plugova-form-studio' ), $name, $who ) : sprintf( __( '%s connected.', 'plugova-form-studio' ), $name ) );
+				FStudio_Admin::alert( 'success', sprintf( __( '%1$s connected: %2$s', 'plugova-form-studio' ), $name, $detail ) );
+			} elseif ( $ok ) {
+				/* translators: %s: Stripe or PayPal */
+				FStudio_Admin::alert( 'success', sprintf( __( '%s connected.', 'plugova-form-studio' ), $name ) );
 			} else {
 				/* translators: 1: Stripe or PayPal, 2: error message */
-				FStudio_Admin::alert( 'warning', sprintf( __( '%1$s check failed: %2$s', 'plugova-form-studio' ), $name, substr( $msg, 2 ) ) );
+				FStudio_Admin::alert( 'warning', sprintf( __( '%1$s check failed: %2$s', 'plugova-form-studio' ), $name, $detail ) );
 			}
 		}
-		// phpcs:enable
 	}
 
 	public static function notices( $messages ) {
@@ -308,25 +319,34 @@ class FStudio_Payments {
 	 * Checkout
 	 * ------------------------------------------------------------------ */
 
-	private static function sign( $entry_id, $action ) {
-		return substr( hash_hmac( 'sha256', 'fstudio-pay|' . (int) $entry_id . '|' . $action, wp_salt( 'nonce' ) ), 0, 32 );
+	/**
+	 * @param int    $entry_id Entry.
+	 * @param string $action   return|cancel.
+	 * @param int    $expires  When the link stops working (0 on links made before 1.3.0).
+	 * @return string
+	 */
+	private static function sign( $entry_id, $action, $expires = 0 ) {
+		$data = 'fstudio-pay|' . (int) $entry_id . '|' . $action . ( $expires ? '|' . (int) $expires : '' );
+		return substr( hash_hmac( 'sha256', $data, wp_salt( 'nonce' ) ), 0, 32 );
 	}
 
 	/**
-	 * Link back from the payment page. It carries an HMAC (proves the link was made here for
-	 * this entry) and a nonce of the visitor who sent the form.
+	 * Link back from the payment page. Its HMAC proves the link was made here, for this entry and
+	 * this action, and until when it works. It is not tied to a login: Contact Form 7 sends forms
+	 * signed out, and the visitor may come back signed in (or the other way round).
 	 *
 	 * @param int    $entry_id Entry.
 	 * @param string $action   return|cancel.
 	 * @return string
 	 */
 	public static function return_url( $entry_id, $action ) {
+		$expires = time() + self::LINK_LIFETIME;
 		return add_query_arg(
 			array(
 				'fstudio_pay' => $action,
 				'entry'       => (int) $entry_id,
-				'sig'         => self::sign( $entry_id, $action ),
-				'_wpnonce'    => wp_create_nonce( 'fstudio_pay_' . $action . '_' . (int) $entry_id ),
+				'exp'         => $expires,
+				'sig'         => self::sign( $entry_id, $action, $expires ),
 			),
 			home_url( '/' )
 		);
@@ -496,12 +516,24 @@ class FStudio_Payments {
 			return 'pending';
 		}
 
-		// PayPal: capture the approved order (safe to repeat: PayPal-Request-Id makes it idempotent).
-		$res = self::paypal( 'POST', 'v2/checkout/orders/' . rawurlencode( (string) $meta['ref'] ) . '/capture', new stdClass(), 'fstudio-capture-' . $entry_id );
-		$o   = isset( $res['body'] ) ? $res['body'] : array();
-		if ( isset( $o['details'][0]['issue'] ) && 'ORDER_ALREADY_CAPTURED' === $o['details'][0]['issue'] ) {
-			$get = self::paypal( 'GET', 'v2/checkout/orders/' . rawurlencode( (string) $meta['ref'] ) );
-			$o   = isset( $get['body'] ) ? $get['body'] : array();
+		// PayPal: look at the order first, and capture it only once the payer has approved it.
+		$ref   = (string) $meta['ref'];
+		$order = 'v2/checkout/orders/' . rawurlencode( $ref );
+		$get   = self::paypal( 'GET', $order );
+		$o     = isset( $get['body'] ) ? $get['body'] : array();
+		if ( isset( $o['status'] ) && 'APPROVED' === $o['status'] ) {
+			// The request id is unique to this order, so a repeat (two tabs, or the hourly check at the
+			// same moment) gets the same capture back instead of a second one.
+			$res = self::paypal( 'POST', $order . '/capture', new stdClass(), 'fstudio-capture-' . $ref );
+			$o   = isset( $res['body'] ) ? $res['body'] : array();
+			if ( isset( $o['details'][0]['issue'] ) && 'ORDER_ALREADY_CAPTURED' === $o['details'][0]['issue'] ) {
+				$get = self::paypal( 'GET', $order );
+				$o   = isset( $get['body'] ) ? $get['body'] : array();
+			}
+		}
+		// Only this order, made for this entry, can mark it paid.
+		if ( ! isset( $o['id'] ) || $ref !== (string) $o['id'] || ( isset( $o['purchase_units'][0]['custom_id'] ) && (string) $entry_id !== (string) $o['purchase_units'][0]['custom_id'] ) ) {
+			return 'pending';
 		}
 		$capture = isset( $o['purchase_units'][0]['payments']['captures'][0] ) ? $o['purchase_units'][0]['payments']['captures'][0] : null;
 		if ( isset( $o['status'] ) && 'COMPLETED' === $o['status'] && $capture ) {
@@ -522,13 +554,9 @@ class FStudio_Payments {
 	}
 
 	private static function mark_paid( $entry_id, $transaction_id, array $meta ) {
-		FStudio_Entry_Store::update(
-			$entry_id,
-			array(
-				'payment_status' => 'completed',
-				'transaction_id' => mb_substr( $transaction_id, 0, 100 ),
-			)
-		);
+		if ( ! FStudio_Entry_Store::complete_payment( $entry_id, mb_substr( $transaction_id, 0, 100 ) ) ) {
+			return 'completed'; // Another check recorded it a moment ago, and sent the email.
+		}
 		$meta['paid_at'] = time();
 		FStudio_Entry_Store::update_meta( $entry_id, 'payment', $meta );
 		if ( ! empty( $meta['notify'] ) ) {
@@ -560,20 +588,22 @@ class FStudio_Payments {
 	 * ------------------------------------------------------------------ */
 
 	public static function handle_return() {
-		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Which link this is; the HMAC and the nonce are verified right below, before anything changes.
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Which link this is; its HMAC (and on older links the nonce) is verified right below, before anything changes.
 		if ( empty( $_GET['fstudio_pay'] ) ) {
 			return;
 		}
 		$action   = sanitize_key( wp_unslash( $_GET['fstudio_pay'] ) );
 		$entry_id = isset( $_GET['entry'] ) ? absint( $_GET['entry'] ) : 0;
+		$expires  = isset( $_GET['exp'] ) ? absint( $_GET['exp'] ) : 0;
 		$sig      = isset( $_GET['sig'] ) ? sanitize_text_field( wp_unslash( $_GET['sig'] ) ) : '';
 		// phpcs:enable
-		if ( ! in_array( $action, array( 'return', 'cancel' ), true ) || ! $entry_id || ! hash_equals( self::sign( $entry_id, $action ), $sig ) ) {
+		if ( ! in_array( $action, array( 'return', 'cancel' ), true ) || ! $entry_id || ! hash_equals( self::sign( $entry_id, $action, $expires ), $sig ) ) {
 			return;
 		}
-		// The entry only changes with the nonce of the visitor who sent the form. Without it (it
-		// expires after a day) the page still answers, and the hourly check records the payment.
-		$nonce_ok = isset( $_GET['_wpnonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['_wpnonce'] ) ), 'fstudio_pay_' . $action . '_' . $entry_id );
+		// The entry only changes while the link is fresh. Older links (before 1.3.0) carried the nonce of
+		// the visitor who sent the form instead. Otherwise the page still answers, and the hourly check
+		// records the payment.
+		$nonce_ok = $expires ? time() <= $expires : ( isset( $_GET['_wpnonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['_wpnonce'] ) ), 'fstudio_pay_' . $action . '_' . $entry_id ) );
 		nocache_headers();
 		$entry = FStudio_Entry_Store::get( $entry_id );
 		$meta  = FStudio_Entry_Store::get_meta_single( $entry_id, 'payment' );

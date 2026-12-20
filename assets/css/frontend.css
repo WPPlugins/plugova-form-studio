@@ -59,6 +59,17 @@
 	margin: 0;
 }
 .fs-container textarea { min-height: 110px; resize: vertical; }
+/* Dropdowns get the same arrow as the country picker, whatever the browser or theme draws. */
+.fs-container select:not([multiple]) {
+	-webkit-appearance: none;
+	appearance: none;
+	padding-right: 40px;
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+	background-repeat: no-repeat;
+	background-position: right 14px center;
+	background-size: 12px 8px;
+	cursor: pointer;
+}
 /* .fs-input in the selector so the size wins over the input[type] rule above. */
 .fs-container .fs-input.fs-size-small { max-width: 220px; }
 .fs-container .fs-input.fs-size-medium { max-width: 480px; }
@@ -175,4 +186,21 @@
 	.fs-container .fs-input.fs-size-small, .fs-container .fs-input.fs-size-medium { max-width: none; }
 	.fstudio-preview-main { margin: 0; border-radius: 0; padding: 20px 16px; }
 	.fs-nav .fs-btn { flex: 1; }
+}
+
+/* Dropdowns: the open list matches the rest of Form Studio in browsers with customizable selects
+   (Chrome, Edge, Opera, Samsung Internet); other browsers keep their own list. */
+@supports (appearance: base-select) {
+	.fs-container select:not([multiple], [size]),
+	.fs-container select:not([multiple], [size])::picker(select) { appearance: base-select; }
+	.fs-container select:not([multiple], [size]) { display: inline-flex; align-items: center; gap: 8px; background-image: none; cursor: pointer; padding-right: 14px; }
+	.fs-container select:not([multiple], [size])::picker-icon { content: ""; display: block; flex: none; width: 12px; height: 8px; margin-inline-start: auto; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 12px 8px no-repeat; transition: rotate .15s; }
+	.fs-container select:not([multiple], [size]):open::picker-icon { rotate: 180deg; }
+	.fs-container select:not([multiple], [size])::picker(select) { position-try-order: normal; /* Open below; above only when it doesn't fit. */ margin-block: 4px; padding: 4px; border: 1px solid var(--fs-border); border-radius: var(--fs-radius); background: var(--fs-input-bg); color: var(--fs-input-text); box-shadow: 0 12px 32px rgba(15, 23, 42, .14); max-height: min(320px, 60vh); }
+	.fs-container select:not([multiple], [size]) option { display: flex; align-items: center; gap: 10px; min-height: 0; padding: 10px 12px; border-radius: 6px; color: var(--fs-input-text); font-size: 16px; line-height: 1.35; cursor: pointer; white-space: nowrap; }
+	.fs-container select:not([multiple], [size]) option:hover, .fs-container select:not([multiple], [size]) option:focus-visible { background: color-mix(in srgb, var(--fs-accent) 10%, var(--fs-input-bg)); outline: none; }
+	.fs-container select:not([multiple], [size]) option:checked { color: var(--fs-accent); font-weight: 600; }
+	.fs-container select:not([multiple], [size]) option::checkmark { order: 1; margin-inline-start: auto; padding-inline-start: 12px; color: var(--fs-accent); }
+	.fs-container select:not([multiple], [size]) option:disabled { color: #9ca3af; cursor: default; }
+	.fs-container select:not([multiple], [size]) optgroup { padding: 4px 0; font-weight: 600; color: #64748b; }
 }

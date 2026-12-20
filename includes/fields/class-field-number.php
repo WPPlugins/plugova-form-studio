@@ -40,8 +40,8 @@ class FStudio_Field_Number extends FStudio_Field {
 	}
 
 	public function sanitize_value( $raw, array $field ) {
-		$raw = is_scalar( $raw ) ? trim( str_replace( ',', '.', (string) $raw ) ) : '';
-		return $raw;
+		// Cleaned like any text first: a hidden field is never validated, but its value is still passed on.
+		return is_scalar( $raw ) ? str_replace( ',', '.', sanitize_text_field( (string) $raw ) ) : '';
 	}
 
 	public function validate( $value, array $field, array $form ) {

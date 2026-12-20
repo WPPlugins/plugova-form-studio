@@ -43,11 +43,22 @@ class FStudio_Admin_Builder {
 
 		$pages = array();
 		foreach ( get_pages( array( 'number' => 300, 'sort_column' => 'post_title' ) ) as $p ) {
-			$pages[] = array(
+			$pages[ $p->ID ] = array(
 				'id'    => $p->ID,
 				'title' => $p->post_title ? $p->post_title : '#' . $p->ID,
 			);
 		}
+		// A page a confirmation already uses is listed even past the first 300, so it shows as chosen.
+		foreach ( ( $form && ! empty( $form['settings']['confirmations'] ) ) ? (array) $form['settings']['confirmations'] : array() as $c ) {
+			$p = ! empty( $c['page_id'] ) ? get_post( (int) $c['page_id'] ) : null;
+			if ( $p && 'page' === $p->post_type && ! isset( $pages[ $p->ID ] ) ) {
+				$pages[ $p->ID ] = array(
+					'id'    => $p->ID,
+					'title' => $p->post_title ? $p->post_title : '#' . $p->ID,
+				);
+			}
+		}
+		$pages = array_values( $pages );
 
 		$data = array(
 			'ajaxUrl'     => admin_url( 'admin-ajax.php' ),
@@ -119,6 +130,10 @@ class FStudio_Admin_Builder {
 				'embedHelp'        => __( 'Paste this shortcode into any page, post or widget — or add the "Form Studio form" block in the block editor.', 'plugova-form-studio' ),
 				'copy'             => __( 'Copy', 'plugova-form-studio' ),
 				'copied'           => __( 'Copied!', 'plugova-form-studio' ),
+				'pageCreating'     => __( 'Creating the page…', 'plugova-form-studio' ),
+				'pageCreated'      => __( 'A draft page with this form is ready.', 'plugova-form-studio' ),
+				'pageOpen'         => __( 'Open it in the editor', 'plugova-form-studio' ),
+				'pageFailed'       => __( 'The page could not be created.', 'plugova-form-studio' ),
 				'close'            => __( 'Close', 'plugova-form-studio' ),
 				'add'              => __( 'Add', 'plugova-form-studio' ),
 				'remove'           => __( 'Remove', 'plugova-form-studio' ),
@@ -158,6 +173,29 @@ class FStudio_Admin_Builder {
 				'none'             => __( '— None —', 'plugova-form-studio' ),
 				'select'           => __( '— Select —', 'plugova-form-studio' ),
 				'untitled'         => __( 'Untitled form', 'plugova-form-studio' ),
+				'testFailed'       => __( 'The test could not start. Please try again, or use Preview.', 'plugova-form-studio' ),
+				'testEmpty'        => __( 'Send the form to see what would happen: the entry, the emails and what visitors see next.', 'plugova-form-studio' ),
+				'testTitle'        => __( 'What would happen', 'plugova-form-studio' ),
+				'testEntry'        => __( 'Saved in Entries', 'plugova-form-studio' ),
+				'testNotStored'    => __( 'Saving entries is off for this form, so these answers would not be kept:', 'plugova-form-studio' ),
+				'testEmails'       => __( 'Emails', 'plugova-form-studio' ),
+				'testNoEmails'     => __( 'No emails are set up for this form.', 'plugova-form-studio' ),
+				'testTo'           => __( 'To', 'plugova-form-studio' ),
+				'testSubject'      => __( 'Subject', 'plugova-form-studio' ),
+				'testOff'          => __( 'Switched off', 'plugova-form-studio' ),
+				'testSkipped'      => __( 'Not sent: its conditions do not match these answers', 'plugova-form-studio' ),
+				'testNoAddress'    => __( 'Not sent: no valid address in “To”', 'plugova-form-studio' ),
+				'testPayment'      => __( 'Payment', 'plugova-form-studio' ),
+				/* translators: %s: amount, e.g. $25.00 */
+				'testPaymentText'  => __( 'A real visitor would pay %s.', 'plugova-form-studio' ),
+				'testAfter'        => __( 'Next', 'plugova-form-studio' ),
+				'testRedirect'     => __( 'Visitors go to', 'plugova-form-studio' ),
+				'testMessage'      => __( 'Visitors see your confirmation message.', 'plugova-form-studio' ),
+				'testNothing'      => __( 'This was a test: nothing was saved, sent or charged.', 'plugova-form-studio' ),
+				'testBlank'        => __( '(empty)', 'plugova-form-studio' ),
+				'defaultChoice'    => __( 'Selected at first', 'plugova-form-studio' ),
+				'cc'               => __( 'CC', 'plugova-form-studio' ),
+				'bcc'              => __( 'BCC', 'plugova-form-studio' ),
 				'submit'           => __( 'Submit', 'plugova-form-studio' ),
 				'next'             => __( 'Next', 'plugova-form-studio' ),
 				'previous'         => __( 'Previous', 'plugova-form-studio' ),
@@ -248,6 +286,7 @@ class FStudio_Admin_Builder {
 				<nav class="fs-b-tabs" role="tablist">
 					<button type="button" role="tab" class="is-active" data-tab="fields"><span class="dashicons dashicons-list-view"></span> <?php esc_html_e( 'Fields', 'plugova-form-studio' ); ?></button>
 					<button type="button" role="tab" data-tab="settings"><span class="dashicons dashicons-admin-generic"></span> <?php esc_html_e( 'Settings', 'plugova-form-studio' ); ?></button>
+					<button type="button" role="tab" data-tab="test"><span class="dashicons dashicons-controls-play"></span> <?php esc_html_e( 'Test', 'plugova-form-studio' ); ?></button>
 				</nav>
 				<div class="fs-b-actions">
 					<span class="fs-b-status" id="fs-b-status"></span>
@@ -281,6 +320,31 @@ class FStudio_Admin_Builder {
 					<aside class="fs-b-sidebar fs-b-settings-nav" id="fs-b-settings-nav"></aside>
 					<main class="fs-b-settings-wrap"><div class="fs-b-settings" id="fs-b-settings"></div></main>
 				</section>
+
+				<section class="fs-b-panel" data-panel="test">
+					<aside class="fs-b-sidebar fs-b-test-side">
+						<div class="fs-b-test-intro">
+							<h2><?php esc_html_e( 'Test your form', 'plugova-form-studio' ); ?></h2>
+							<p><?php esc_html_e( 'Fill it in and send it, just like a visitor. It uses your latest changes, saved or not.', 'plugova-form-studio' ); ?></p>
+							<p class="fs-b-test-safe"><span class="dashicons dashicons-shield" aria-hidden="true"></span><span><?php esc_html_e( 'Nothing is saved, no email is sent and no payment is taken.', 'plugova-form-studio' ); ?></span></p>
+							<div class="fs-b-test-tools">
+								<div class="fs-b-devices" role="group" aria-label="<?php esc_attr_e( 'Screen size', 'plugova-form-studio' ); ?>">
+									<button type="button" class="is-active" data-device="desktop" aria-pressed="true" title="<?php esc_attr_e( 'Computer', 'plugova-form-studio' ); ?>"><span class="dashicons dashicons-desktop" aria-hidden="true"></span><span class="screen-reader-text"><?php esc_html_e( 'Computer', 'plugova-form-studio' ); ?></span></button>
+									<button type="button" data-device="tablet" aria-pressed="false" title="<?php esc_attr_e( 'Tablet', 'plugova-form-studio' ); ?>"><span class="dashicons dashicons-tablet" aria-hidden="true"></span><span class="screen-reader-text"><?php esc_html_e( 'Tablet', 'plugova-form-studio' ); ?></span></button>
+									<button type="button" data-device="phone" aria-pressed="false" title="<?php esc_attr_e( 'Phone', 'plugova-form-studio' ); ?>"><span class="dashicons dashicons-smartphone" aria-hidden="true"></span><span class="screen-reader-text"><?php esc_html_e( 'Phone', 'plugova-form-studio' ); ?></span></button>
+								</div>
+								<button type="button" class="fs-b-sbtn" id="fs-b-test-restart"><span class="dashicons dashicons-image-rotate" aria-hidden="true"></span> <?php esc_html_e( 'Start again', 'plugova-form-studio' ); ?></button>
+							</div>
+						</div>
+						<div class="fs-b-test-report" id="fs-b-test-report" aria-live="polite"></div>
+					</aside>
+					<main class="fs-b-test-wrap">
+						<div class="fs-b-test-frame" data-device="desktop">
+							<iframe id="fs-b-test-frame" title="<?php esc_attr_e( 'Your form, in test mode', 'plugova-form-studio' ); ?>"></iframe>
+							<div class="fs-b-test-loading"><span class="spinner is-active"></span></div>
+						</div>
+					</main>
+				</section>
 			</div>
 
 			<div class="fs-b-modal" id="fs-b-embed-modal" hidden>
@@ -289,11 +353,53 @@ class FStudio_Admin_Builder {
 					<p><?php esc_html_e( 'Paste this shortcode into any page, post or widget — or add the "Form Studio form" block in the block editor.', 'plugova-form-studio' ); ?></p>
 					<div class="fs-b-embed-code"><code id="fs-b-shortcode">[formstudio id="<?php echo (int) $form['id']; ?>"]</code> <button type="button" class="fs-b-sbtn" id="fs-b-copy"><?php esc_html_e( 'Copy', 'plugova-form-studio' ); ?></button></div>
 					<p class="fs-b-help"><?php esc_html_e( 'Options: title="true" shows the form name, description="true" shows the description.', 'plugova-form-studio' ); ?></p>
+					<?php if ( current_user_can( 'edit_pages' ) ) : ?>
+						<div class="fs-b-embed-page">
+							<div>
+								<strong><?php esc_html_e( 'Or put it on a new page', 'plugova-form-studio' ); ?></strong>
+								<span><?php esc_html_e( 'Creates a draft page with this form. Publish it when you are ready.', 'plugova-form-studio' ); ?></span>
+							</div>
+							<button type="button" class="fs-b-sbtn" id="fs-b-new-page"><span class="dashicons dashicons-admin-page" aria-hidden="true"></span><?php esc_html_e( 'Create page', 'plugova-form-studio' ); ?></button>
+						</div>
+						<p class="fs-b-embed-done" id="fs-b-new-page-done" role="status" hidden></p>
+					<?php endif; ?>
 					<p><button type="button" class="fs-b-tbtn fs-b-tbtn-primary" data-close><?php esc_html_e( 'Close', 'plugova-form-studio' ); ?></button></p>
 				</div>
 			</div>
 		</div>
 		<?php
+	}
+
+	/**
+	 * Embed dialog: a draft page that holds this form, ready to publish.
+	 */
+	public static function ajax_create_page() {
+		check_ajax_referer( 'fstudio_builder', 'nonce' );
+		if ( ! current_user_can( FStudio_Plugin::capability() ) || ! current_user_can( 'edit_pages' ) ) {
+			wp_send_json_error( array( 'message' => __( 'You are not allowed to create pages.', 'plugova-form-studio' ) ), 403 );
+		}
+		$id   = isset( $_POST['form_id'] ) ? absint( $_POST['form_id'] ) : 0;
+		$form = FStudio_Form_Store::get( $id );
+		if ( ! $form ) {
+			wp_send_json_error( array( 'message' => __( 'Form not found.', 'plugova-form-studio' ) ), 404 );
+		}
+		$title = isset( $_POST['title'] ) ? sanitize_text_field( wp_unslash( $_POST['title'] ) ) : '';
+		// The Form Studio block where pages use the block editor; the shortcode where they don't.
+		$blocks  = function_exists( 'use_block_editor_for_post_type' ) && use_block_editor_for_post_type( 'page' );
+		$content = $blocks ? '<!-- wp:formstudio/form {"formId":' . $id . '} /-->' : '[formstudio id="' . $id . '"]';
+		$page_id = wp_insert_post(
+			array(
+				'post_type'    => 'page',
+				'post_status'  => 'draft',
+				'post_title'   => '' !== $title ? $title : $form['title'],
+				'post_content' => $content,
+			),
+			true
+		);
+		if ( is_wp_error( $page_id ) ) {
+			wp_send_json_error( array( 'message' => $page_id->get_error_message() ), 500 );
+		}
+		wp_send_json_success( array( 'edit' => get_edit_post_link( $page_id, 'raw' ) ) );
 	}
 
 	public static function ajax_save() {
@@ -317,6 +423,10 @@ class FStudio_Admin_Builder {
 		}
 
 		$saved = FStudio_Form_Store::save( $id, '' !== $title ? $title : __( 'Untitled form', 'plugova-form-studio' ), $data, true );
+		if ( ! is_array( $saved ) ) {
+			/* translators: %s: reason from WordPress */
+			wp_send_json_error( array( 'message' => sprintf( __( 'The form could not be saved: %s', 'plugova-form-studio' ), is_wp_error( $saved ) ? $saved->get_error_message() : __( 'unknown error', 'plugova-form-studio' ) ) ), 500 );
+		}
 		wp_send_json_success(
 			array(
 				'title' => $saved['title'],

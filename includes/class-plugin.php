@@ -43,6 +43,7 @@ class FStudio_Plugin {
 		$this->submission->hooks();
 		FStudio_Payments::init();
 		FStudio_CF7::init();
+		FStudio_Test_Mode::init();
 
 		if ( is_admin() ) {
 			new FStudio_Admin();

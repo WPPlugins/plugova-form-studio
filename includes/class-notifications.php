@@ -42,6 +42,43 @@ class FStudio_Notifications {
 		return $sent;
 	}
 
+	/**
+	 * What send_all() would do, without sending anything (the builder's Test tab).
+	 *
+	 * @param array $form Form.
+	 * @param array $ctx  Submission context.
+	 * @return array[] name, to, subject, status: send, off, skipped (conditions) or no_address.
+	 */
+	public static function describe_all( array $form, array $ctx ) {
+		$out = array();
+		foreach ( $form['settings']['notifications'] as $n ) {
+			$row = array(
+				'name'    => $n['name'],
+				'to'      => '',
+				'subject' => '',
+				'status'  => 'send',
+			);
+			if ( ! $n['enabled'] ) {
+				$row['status'] = 'off';
+			} else {
+				/** This filter is documented in send_all(). */
+				$n = apply_filters( 'formstudio_notification', $n, $form, $ctx );
+				if ( ! $n ) {
+					$row['status'] = 'skipped';
+				} else {
+					$to             = self::emails( FStudio_Smart_Tags::replace( $n['to'], $ctx, 'email' ) );
+					$row['to']      = implode( ', ', $to );
+					$row['subject'] = wp_strip_all_tags( FStudio_Smart_Tags::replace( $n['subject'], $ctx, 'email' ) );
+					if ( ! $to ) {
+						$row['status'] = 'no_address';
+					}
+				}
+			}
+			$out[] = $row;
+		}
+		return $out;
+	}
+
 	private static function send( array $n, array $form, array $ctx ) {
 		$to = self::emails( FStudio_Smart_Tags::replace( $n['to'], $ctx, 'email' ) );
 		if ( ! $to ) {

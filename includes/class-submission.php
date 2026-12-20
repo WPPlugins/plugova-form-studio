@@ -44,6 +44,15 @@ class FStudio_Submission {
 				403
 			);
 		}
+		if ( ! self::test_ok() ) {
+			wp_send_json_error(
+				array(
+					'errors'     => (object) array(),
+					'form_error' => self::test_expired_message(),
+				),
+				403
+			);
+		}
 		$result = $this->process( $this->posted() );
 
 		if ( ! empty( $result['success'] ) ) {
@@ -52,6 +61,7 @@ class FStudio_Submission {
 					'confirmation' => $result['confirmation_html'],
 					'redirect'     => $result['redirect'],
 					'entry_id'     => $result['entry_id'],
+					'test'         => isset( $result['test'] ) ? $result['test'] : null,
 				)
 			);
 		}
@@ -79,6 +89,14 @@ class FStudio_Submission {
 			}
 			return;
 		}
+		if ( ! self::test_ok() ) {
+			// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified above; only to show the error on the right form.
+			$form_id = isset( $_POST['fstudio']['form_id'] ) ? absint( $_POST['fstudio']['form_id'] ) : 0;
+			if ( $form_id ) {
+				$this->results[ $form_id ] = self::failed( self::test_expired_message() );
+			}
+			return;
+		}
 		$posted = $this->posted();
 		if ( empty( $posted['form_id'] ) ) {
 			return;
@@ -96,6 +114,22 @@ class FStudio_Submission {
 	 */
 	private static function nonce_ok() {
 		return isset( $_POST['fstudio_nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['fstudio_nonce'] ) ), self::NONCE );
+	}
+
+	/**
+	 * A test from the builder must start test mode. If it can't (the test is more than a day old, or
+	 * the admin signed out and in again), stop: carrying on would save, email and charge for real.
+	 * Test mode for the form is switched on here, before the submitted fields are read, because the
+	 * test form can have fields the saved one does not have yet.
+	 *
+	 * @return bool
+	 */
+	private static function test_ok() {
+		return ! FStudio_Test_Mode::requested() || FStudio_Test_Mode::activate_from_post();
+	}
+
+	private static function test_expired_message() {
+		return __( 'This test has expired, so nothing was sent. Click “Start again” in the Test tab.', 'plugova-form-studio' );
 	}
 
 	private static function expired_message() {
@@ -123,6 +157,7 @@ class FStudio_Submission {
 	 * @return array See sanitize_posted().
 	 */
 	private function posted() {
+		// Both callers ran test_ok() first, so a test from the builder already uses its unsaved form.
 		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Both callers (ajax(), maybe_handle_post()) verified the nonce first.
 		// phpcs:disable WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Every value is sanitised by sanitize_posted(), each field by its own type.
 		return self::sanitize_posted( isset( $_POST['fstudio'] ) && is_array( $_POST['fstudio'] ) ? wp_unslash( $_POST['fstudio'] ) : array() );
@@ -217,7 +252,8 @@ class FStudio_Submission {
 			$result['form_error'] = __( 'This form is no longer available.', 'plugova-form-studio' );
 			return $result;
 		}
-		$s = $form['settings'];
+		$s    = $form['settings'];
+		$test = FStudio_Test_Mode::is_active( $form['id'] );
 
 		if ( $s['require_login'] && ! is_user_logged_in() ) {
 			$result['form_error'] = wp_strip_all_tags( $s['login_message'] );
@@ -228,7 +264,8 @@ class FStudio_Submission {
 			return $result;
 		}
 
-		$spam = $this->spam_check( $form, $posted );
+		// The person testing in the builder is no bot; the honeypot and time trap would only get in their way.
+		$spam = $test ? '' : $this->spam_check( $form, $posted );
 		if ( $spam ) {
 			$result['form_error'] = $spam;
 			return $result;
@@ -289,6 +326,10 @@ class FStudio_Submission {
 			'payment_total' => $total,
 			'page_url'      => isset( $posted['page_url'] ) ? esc_url_raw( $posted['page_url'] ) : '',
 		);
+
+		if ( $test ) {
+			return $this->test_result( $result, $form, $ctx, $total );
+		}
 
 		/**
 		 * Take a payment. Return null when no payment is due, or an array:
@@ -381,6 +422,46 @@ class FStudio_Submission {
 		$result['entry_id']          = $entry_id;
 		$result['confirmation_html'] = $confirmation['html'];
 		$result['redirect']          = $confirmation['redirect'];
+		return $result;
+	}
+
+	/**
+	 * A test from the builder, valid up to here: nothing is stored, sent or
+	 * charged. The visitor's confirmation is shown, and the builder gets a
+	 * report of what a real submission would have done.
+	 *
+	 * @param array $result Result so far.
+	 * @param array $form   Form.
+	 * @param array $ctx    Context.
+	 * @param float $total  Payment total.
+	 * @return array
+	 */
+	private function test_result( array $result, array $form, array $ctx, $total ) {
+		$registry = formstudio()->fields;
+		$final    = array();
+		foreach ( $form['fields'] as $f ) {
+			$obj = $registry->get( $f['type'] );
+			if ( $obj && $obj->has_input && ! empty( $ctx['visible'][ $f['id'] ] ) ) {
+				$final[ $f['id'] ] = $ctx['values'][ $f['id'] ]; // Not finalize(): that can move uploaded files.
+			}
+		}
+		/** This filter is documented in process(). */
+		$ctx['values'] = apply_filters( 'formstudio_entry_values', $final, $form, $ctx );
+
+		$confirmation = $this->confirmation( $form, $ctx );
+		$html         = $confirmation['html'];
+		if ( $confirmation['redirect'] ) {
+			// Stay in the test frame and say where visitors would go.
+			$html = '<p>' . sprintf(
+				/* translators: %s: address visitors are sent to after the form */
+				esc_html__( 'Visitors would now go to %s', 'plugova-form-studio' ),
+				'<a href="' . esc_url( $confirmation['redirect'] ) . '" target="_blank" rel="noopener">' . esc_html( $confirmation['redirect'] ) . '</a>'
+			) . '</p>';
+		}
+
+		$result['success']           = true;
+		$result['confirmation_html'] = $html;
+		$result['test']              = FStudio_Test_Mode::report( $form, $ctx, $total, $confirmation['redirect'] );
 		return $result;
 	}
 
@@ -516,7 +597,15 @@ class FStudio_Submission {
 			);
 		}
 		if ( 'redirect' === $c['type'] && '' !== $c['redirect'] ) {
-			$url = esc_url_raw( FStudio_Smart_Tags::replace( $c['redirect'], $ctx, 'url' ) );
+			// Tags in a link are encoded, so answers cannot change where it goes. "{site_url}thanks/"
+			// starts with the site's own address, which is kept as it is.
+			$target = $c['redirect'];
+			$lead   = '';
+			if ( 0 === strpos( $target, '{site_url}' ) ) {
+				$lead   = home_url( '/' );
+				$target = ltrim( substr( $target, strlen( '{site_url}' ) ), '/' );
+			}
+			$url = esc_url_raw( $lead . FStudio_Smart_Tags::replace( $target, $ctx, 'url' ) );
 			if ( $url ) {
 				return array(
 					'html'     => '',

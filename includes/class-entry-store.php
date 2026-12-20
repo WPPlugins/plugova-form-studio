@@ -294,8 +294,19 @@ class FStudio_Entry_Store {
 	}
 
 	public static function count_for_form( $form_id ) {
-		$by_form = self::counts_by_form();
-		return isset( $by_form[ $form_id ] ) ? $by_form[ $form_id ] : 0;
+		global $wpdb;
+		// One form only, so the form_status index answers it (this runs when a form with an entry limit is shown or sent).
+		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE form_id = %d AND status = 'active'", self::t( 'entries' ), absint( $form_id ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- The plugin's own entry tables; WordPress has no API for them.
+	}
+
+	/**
+	 * Unread entries of all forms, for the menu badge.
+	 *
+	 * @return int
+	 */
+	public static function unread_count() {
+		global $wpdb;
+		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE status = 'active' AND is_read = 0", self::t( 'entries' ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- The plugin's own entry tables; WordPress has no API for them.
 	}
 
 	public static function update( $id, array $data ) {
@@ -306,6 +317,28 @@ class FStudio_Entry_Store {
 		}
 		$data['updated_at'] = current_time( 'mysql', true );
 		$wpdb->update( self::t( 'entries' ), $data, array( 'id' => absint( $id ) ) ); // phpcs:ignore WordPress.DB -- The plugin's own entry tables; WordPress has no API for them.
+	}
+
+	/**
+	 * Mark an entry's payment completed, unless it already is. Done in one query, so when two checks
+	 * confirm the same payment at once (the return page and the hourly check), only one of them wins.
+	 *
+	 * @param int    $id             Entry ID.
+	 * @param string $transaction_id Provider's transaction ID.
+	 * @return bool Whether this call changed it.
+	 */
+	public static function complete_payment( $id, $transaction_id ) {
+		global $wpdb;
+		$changed = $wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- The plugin's own entry tables; WordPress has no API for them.
+			$wpdb->prepare(
+				"UPDATE %i SET payment_status = 'completed', transaction_id = %s, updated_at = %s WHERE id = %d AND payment_status <> 'completed'",
+				self::t( 'entries' ),
+				$transaction_id,
+				current_time( 'mysql', true ),
+				absint( $id )
+			)
+		);
+		return 1 === (int) $changed;
 	}
 
 	/**

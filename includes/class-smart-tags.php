@@ -180,7 +180,7 @@ class FStudio_Smart_Tags {
 			case 'page_title':
 				return is_singular() ? get_the_title() : '';
 			case 'page_url':
-				return isset( $_SERVER['REQUEST_URI'] ) ? esc_url_raw( home_url( esc_url_raw( wp_unslash( $_SERVER['REQUEST_URI'] ) ) ) ) : '';
+				return fstudio_current_url();
 			case 'query':
 				// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only prefill.
 				return isset( $_GET[ $arg ] ) && is_scalar( $_GET[ $arg ] ) ? sanitize_text_field( wp_unslash( $_GET[ $arg ] ) ) : '';

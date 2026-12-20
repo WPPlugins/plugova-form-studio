@@ -26,6 +26,8 @@ body.fs-admin-screen #wpfooter { display: none; }
 }
 .fs-app *, .fs-app *::before, .fs-app *::after { box-sizing: border-box; }
 .fs-app a { color: var(--fs-accent); }
+/* A mouse click must not leave WordPress's blue focus ring behind; the keyboard still gets one. */
+.fs-app a:focus:not(:focus-visible), .fs-app button:focus:not(:focus-visible) { box-shadow: none; outline: none; }
 .fs-app h1, .fs-app h2, .fs-app h3 { color: var(--fs-ink); }
 .fs-app .wp-header-end { display: none; }
 .fs-app > .notice, .fs-app > div.updated, .fs-app > div.error, .fs-app > .update-nag { margin: 16px auto 0 !important; max-width: 1184px; border-radius: 8px; }
@@ -43,7 +45,8 @@ body.fs-admin-screen #wpfooter { display: none; }
 	border-bottom: 1px solid var(--fs-border);
 }
 .fs-brand { display: flex; align-items: center; gap: 10px; text-decoration: none; flex-shrink: 0; }
-.fs-brand:focus { box-shadow: none; }
+.fs-brand:focus { box-shadow: none; outline: none; }
+.fs-brand:focus-visible { box-shadow: 0 0 0 2px var(--fs-accent); border-radius: 8px; }
 .fs-brand-mark { width: 34px; height: 34px; border-radius: 9px; background: linear-gradient(135deg, #2f6fed, #6d5df6); display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 6px rgba(47,111,237,.35); }
 .fs-brand-mark .dashicons { color: #fff; font-size: 18px; width: 18px; height: 18px; }
 .fs-brand-name { font-size: 16px; font-weight: 700; color: var(--fs-ink); letter-spacing: -.01em; }
@@ -52,7 +55,8 @@ body.fs-admin-screen #wpfooter { display: none; }
 .fs-nav { display: flex; gap: 2px; overflow-x: auto; }
 .fs-nav a { padding: 8px 14px; border-radius: 8px; color: var(--fs-muted); text-decoration: none; font-weight: 500; white-space: nowrap; transition: background .15s, color .15s; }
 .fs-nav a:hover { background: #f3f4f6; color: var(--fs-ink); }
-.fs-nav a:focus { box-shadow: 0 0 0 2px var(--fs-accent); outline: none; }
+.fs-nav a:focus { box-shadow: none; outline: none; }
+.fs-nav a:focus-visible { box-shadow: 0 0 0 2px var(--fs-accent); }
 .fs-nav a.is-active { background: var(--fs-accent-50); color: var(--fs-accent); font-weight: 600; }
 .fs-appbar-end { margin-left: auto; display: flex; align-items: center; gap: 10px; }
 
@@ -81,7 +85,8 @@ body.fs-admin-screen #wpfooter { display: none; }
 	transition: background .15s, border-color .15s, color .15s, box-shadow .15s, filter .15s;
 }
 .fs-btn .dashicons { font-size: 16px; width: 16px; height: 16px; }
-.fs-btn:focus { outline: none; box-shadow: 0 0 0 3px rgba(47,111,237,.3); }
+.fs-btn:focus { outline: none; box-shadow: none; }
+.fs-btn:focus-visible { box-shadow: 0 0 0 3px rgba(47,111,237,.3); }
 .fs-btn-primary { background: var(--fs-accent); color: #fff !important; }
 .fs-btn-primary:hover { background: var(--fs-accent-600); }
 .fs-btn-secondary { background: #fff; color: var(--fs-ink) !important; border-color: var(--fs-border-strong); }
@@ -233,6 +238,12 @@ body.fs-admin-screen #wpfooter { display: none; }
 .fs-app .row-actions { padding-top: 4px; font-size: 12.5px; }
 .fs-app tr.fs-unread .row-title::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--fs-accent); margin-right: 8px; vertical-align: middle; }
 .fs-app .no-items td { text-align: center; padding: 40px 16px; color: var(--fs-muted); }
+.fs-app .wp-list-table .check-column input[type="checkbox"] { margin: 0; }
+/* A form with no entries yet: what happens next and how to try it. */
+.fs-entries-empty { padding: 16px 0 8px; }
+.fs-app .wp-list-table .fs-entries-empty h2 { margin: 0 0 8px; font-size: 18px; color: var(--fs-ink); }
+.fs-app .wp-list-table .fs-entries-empty p { margin: 0 auto 18px; max-width: 440px; color: var(--fs-muted); font-size: 14px; line-height: 1.5; }
+.fs-app .wp-list-table .fs-entries-empty .fs-entries-empty-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; max-width: none; margin-bottom: 0; }
 
 .fs-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 9px; border: 1px solid var(--fs-border); background: #f8fafc; border-radius: 7px; cursor: copy; color: var(--fs-text); font-size: 12px; transition: border-color .15s, background .15s; }
 .fs-chip code { background: none; padding: 0; font-size: 12px; }
@@ -250,7 +261,7 @@ body.fs-admin-screen #wpfooter { display: none; }
 .fs-app .wp-list-table.forms td { vertical-align: middle; padding-top: 14px; padding-bottom: 14px; }
 .fs-app .wp-list-table.forms .column-shortcode { width: 230px; }
 .fs-app .wp-list-table.forms .column-entries { width: 130px; }
-.fs-app .wp-list-table.forms .column-date { width: 150px; }
+.fs-app .wp-list-table.forms .column-date { width: 170px; white-space: nowrap; }
 .fs-app .wp-list-table.forms .column-actions { width: 196px; text-align: right; }
 .fs-app .wp-list-table.forms .row-title { line-height: 1.35; }
 .fs-row-meta { margin-top: 3px; color: var(--fs-muted); font-size: 12.5px; line-height: 1.4; }
@@ -285,7 +296,8 @@ body.fs-admin-screen #wpfooter { display: none; }
 	min-height: 196px;
 	transition: border-color .15s, box-shadow .15s, transform .15s;
 }
-.fs-template:hover, .fs-template:focus { border-color: var(--fs-accent); box-shadow: 0 8px 24px rgba(47,111,237,.12); transform: translateY(-2px); outline: none; }
+.fs-template:focus { outline: none; box-shadow: none; }
+.fs-template:hover, .fs-template:focus-visible { border-color: var(--fs-accent); box-shadow: 0 8px 24px rgba(47,111,237,.12); transform: translateY(-2px); outline: none; }
 .fs-template-icon { width: 44px; height: 44px; border-radius: 11px; background: var(--fs-accent-50); color: var(--fs-accent); display: flex; align-items: center; justify-content: center; margin-bottom: 6px; }
 .fs-template-icon .dashicons { font-size: 22px; width: 22px; height: 22px; }
 .fs-template-name { font-size: 15px; font-weight: 600; color: var(--fs-ink); display: block; }
@@ -303,7 +315,8 @@ body.fs-admin-screen #wpfooter { display: none; }
 .fs-side-nav a { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 8px; color: var(--fs-text); text-decoration: none; font-weight: 500; }
 .fs-side-nav a .dashicons { color: #94a3b8; font-size: 18px; width: 18px; height: 18px; }
 .fs-side-nav a:hover { background: #f3f4f6; }
-.fs-side-nav a:focus { box-shadow: 0 0 0 2px var(--fs-accent); outline: none; }
+.fs-side-nav a:focus { box-shadow: none; outline: none; }
+.fs-side-nav a:focus-visible { box-shadow: 0 0 0 2px var(--fs-accent); }
 .fs-side-nav a.is-active { background: var(--fs-accent-50); color: var(--fs-accent); font-weight: 600; }
 .fs-side-nav a.is-active .dashicons { color: var(--fs-accent); }
 .fs-side-nav a.is-locked { color: var(--fs-muted); }
@@ -392,4 +405,21 @@ body.fs-admin-screen #wpfooter { display: none; }
 	.fs-value-row { grid-template-columns: 1fr; gap: 4px; }
 	.fs-search { width: 100%; }
 	.fs-hero { padding: 26px 20px; }
+}
+
+/* Dropdowns: the open list matches the rest of Form Studio in browsers with customizable selects
+   (Chrome, Edge, Opera, Samsung Internet); other browsers keep their own list. */
+@supports (appearance: base-select) {
+	.fs-app select:not([multiple], [size]),
+	.fs-app select:not([multiple], [size])::picker(select) { appearance: base-select; }
+	.fs-app select:not([multiple], [size]) { display: inline-flex; align-items: center; gap: 8px; background-image: none; cursor: pointer; padding-right: 12px; }
+	.fs-app select:not([multiple], [size])::picker-icon { content: ""; display: block; flex: none; width: 12px; height: 8px; margin-inline-start: auto; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 12px 8px no-repeat; transition: rotate .15s; }
+	.fs-app select:not([multiple], [size]):open::picker-icon { rotate: 180deg; }
+	.fs-app select:not([multiple], [size])::picker(select) { position-try-order: normal; /* Open below; above only when it doesn't fit. */ margin-block: 4px; padding: 4px; border: 1px solid var(--fs-border-strong); border-radius: 10px; background: #fff; color: var(--fs-text); box-shadow: 0 12px 32px rgba(15, 23, 42, .14); max-height: min(320px, 60vh); }
+	.fs-app select:not([multiple], [size]) option { display: flex; align-items: center; gap: 10px; min-height: 0; padding: 8px 12px; border-radius: 6px; color: var(--fs-text); font-size: 14px; line-height: 1.35; cursor: pointer; white-space: nowrap; }
+	.fs-app select:not([multiple], [size]) option:hover, .fs-app select:not([multiple], [size]) option:focus-visible { background: var(--fs-accent-50); outline: none; }
+	.fs-app select:not([multiple], [size]) option:checked { color: var(--fs-accent); font-weight: 600; }
+	.fs-app select:not([multiple], [size]) option::checkmark { order: 1; margin-inline-start: auto; padding-inline-start: 12px; color: var(--fs-accent); }
+	.fs-app select:not([multiple], [size]) option:disabled { color: #9ca3af; cursor: default; }
+	.fs-app select:not([multiple], [size]) optgroup { padding: 4px 0; font-weight: 600; color: #64748b; }
 }

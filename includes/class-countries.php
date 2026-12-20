@@ -259,6 +259,15 @@ class FStudio_Countries {
 		'zw' => array( 'Zimbabwe', '263', '0' ),
 	);
 
+	/** Most digits a national number has, where the domestic prefix is not 0 (default 10, as in North America). */
+	const NATIONAL_DIGITS = array(
+		'by' => 9,
+		'kz' => 10,
+		'mh' => 7,
+		'ru' => 10,
+		'tm' => 8,
+	);
+
 	/** Version of the bundled intl-tel-input library (assets/vendor/intl-tel-input, MIT). */
 	const ITI_VERSION = '29.5.10';
 
@@ -406,8 +415,16 @@ class FStudio_Countries {
 		}
 		// Drop the domestic prefix ("0" in 07911 123456) that is not dialled from abroad;
 		// countries without one (Italy) keep their leading 0.
-		$prefix   = self::DATA[ strtolower( (string) $code ) ][2];
-		$national = '' !== $prefix && 0 === strpos( $number, $prefix ) ? ltrim( substr( $number, strlen( $prefix ) ) ) : $number;
+		$code   = strtolower( (string) $code );
+		$prefix = self::DATA[ $code ][2];
+		$strip  = '' !== $prefix && 0 === strpos( $number, $prefix );
+		if ( $strip && '0' !== $prefix ) {
+			// A "1" or "8" prefix can also be the first digit of the number itself (St Petersburg is 812…),
+			// so it is only a prefix when the number is longer than a number there can be.
+			$longest = isset( self::NATIONAL_DIGITS[ $code ] ) ? self::NATIONAL_DIGITS[ $code ] : 10;
+			$strip   = strlen( preg_replace( '/\D/', '', $number ) ) > $longest;
+		}
+		$national = $strip ? ltrim( substr( $number, strlen( $prefix ) ) ) : $number;
 		return '+' . $dial . ' ' . $national;
 	}
 }

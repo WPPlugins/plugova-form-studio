@@ -137,16 +137,26 @@
 		} );
 	}
 
-	/* Inert HTML preview for the HTML block (no scripts, no handlers). */
+	/* Attributes that hold a link; only web, mail and phone links are kept in the preview. */
+	var URL_ATTRS = /^(href|src|srcset|action|formaction|xlink:href|poster|background|data|ping|cite|lowsrc|dynsrc)$/i;
+
+	function safeUrl( value ) {
+		// Browsers ignore tabs, new lines and control characters in a link ("java&#9;script:"), so do the same before checking it.
+		var v = String( value ).replace( /[\u0000-\u0020\u007f-\u009f]/g, '' ).toLowerCase();
+		var scheme = v.match( /^([a-z][a-z0-9+.\-]*):/ );
+		return ! scheme || /^(https?|mailto|tel)$/.test( scheme[ 1 ] );
+	}
+
+	/* Inert HTML preview for the HTML block (no scripts, no handlers, no script links). */
 	function safeHtml( html ) {
 		var tpl = document.createElement( 'template' );
 		tpl.innerHTML = String( html || '' );
-		tpl.content.querySelectorAll( 'script,style,iframe,object,embed,link,meta' ).forEach( function ( n ) {
+		tpl.content.querySelectorAll( 'script,style,iframe,frame,frameset,object,embed,applet,link,meta,base,form,svg,math,noscript,template' ).forEach( function ( n ) {
 			n.remove();
 		} );
 		tpl.content.querySelectorAll( '*' ).forEach( function ( n ) {
 			Array.prototype.slice.call( n.attributes ).forEach( function ( a ) {
-				if ( /^on/i.test( a.name ) || /^\s*javascript:/i.test( a.value ) ) {
+				if ( /^on/i.test( a.name ) || 'srcdoc' === a.name.toLowerCase() || ( URL_ATTRS.test( a.name ) && ! safeUrl( a.value ) ) ) {
 					n.removeAttribute( a.name );
 				}
 			} );
@@ -298,10 +308,10 @@
 			case 'phone':
 				if ( 'picker' === f.format ) {
 					var pc = ( B.countries || {} )[ f.default_country || B.siteCountry || 'us' ];
-					body = '<div class="fs-b-phone"><span class="fs-b-phone-cc">' + ( pc ? '<span class="iti__flag iti__' + esc( f.default_country || B.siteCountry || 'us' ) + '"></span> +' + esc( pc[ 1 ] ) : '+' ) + '</span><input type="text" disabled' + ph + '></div>';
+					body = '<div class="fs-b-phone"><span class="fs-b-phone-cc">' + ( pc ? '<span class="iti__flag iti__' + esc( f.default_country || B.siteCountry || 'us' ) + '"></span> +' + esc( pc[ 1 ] ) : '+' ) + '</span><input type="text" tabindex="-1" readonly' + ph + '></div>';
 					break;
 				}
-				body = '<input type="text" disabled' + ph + ( f.default ? ' value="' + esc( f.default ) + '"' : '' ) + '>';
+				body = '<input type="text" tabindex="-1" readonly' + ph + ( f.default ? ' value="' + esc( f.default ) + '"' : '' ) + '>';
 				break;
 			case 'country':
 				var cc = ( B.countries || {} )[ f.default_country ];
@@ -309,19 +319,23 @@
 				break;
 			case 'text':
 			case 'number':
-				body = '<input type="text" disabled' + ph + ( f.default ? ' value="' + esc( f.default ) + '"' : '' ) + '>';
+				body = '<input type="text" tabindex="-1" readonly' + ph + ( f.default ? ' value="' + esc( f.default ) + '"' : '' ) + '>';
 				break;
 			case 'email':
-				body = '<input type="text" disabled' + ph + '>';
+				body = '<input type="text" tabindex="-1" readonly' + ph + '>';
 				if ( f.confirm ) {
-					body = '<div class="fs-b-row"><div>' + body + '</div><div><input type="text" disabled placeholder="' + esc( f.confirm_label || T.confirmEmail ) + '"></div></div>';
+					body = '<div class="fs-b-row"><div>' + body + '</div><div><input type="text" tabindex="-1" readonly placeholder="' + esc( f.confirm_label || T.confirmEmail ) + '"></div></div>';
 				}
 				break;
 			case 'textarea':
-				body = '<textarea disabled rows="' + Math.min( 6, parseInt( f.rows, 10 ) || 4 ) + '"' + ph + '></textarea>';
+				body = '<textarea tabindex="-1" readonly rows="' + Math.min( 6, parseInt( f.rows, 10 ) || 4 ) + '"' + ph + '></textarea>';
 				break;
 			case 'select':
-				body = '<select disabled><option>' + esc( f.placeholder || T.select ) + '</option></select>';
+				// Like the live form: the default choice when there is one, otherwise the empty first option.
+				var def = ( f.choices || [] ).filter( function ( c ) {
+					return c.default;
+				} )[ 0 ];
+				body = '<select tabindex="-1"' + ( def ? ' class="has-value"' : '' ) + '><option>' + esc( def ? def.label : ( f.placeholder || T.select ) ) + '</option></select>';
 				break;
 			case 'radio':
 			case 'checkbox':
@@ -329,16 +343,16 @@
 				break;
 			case 'name':
 				if ( 'simple' === f.format ) {
-					body = '<input type="text" disabled>';
+					body = '<input type="text" tabindex="-1" readonly>';
 				} else {
 					var parts = 'first_middle_last' === f.format ? [ T.first, T.middle, T.last ] : [ T.first, T.last ];
 					body = '<div class="fs-b-row">' + parts.map( function ( p ) {
-						return '<div><input type="text" disabled><small>' + esc( p ) + '</small></div>';
+						return '<div><input type="text" tabindex="-1" readonly><small>' + esc( p ) + '</small></div>';
 					} ).join( '' ) + '</div>';
 				}
 				break;
 			case 'consent':
-				body = '<label class="fs-b-consent"><input type="checkbox" disabled> <span>' + safeHtml( f.text ) + '</span></label>';
+				body = '<label class="fs-b-consent"><input type="checkbox" tabindex="-1"> <span>' + safeHtml( f.text ) + '</span></label>';
 				break;
 			case 'hidden':
 				body = '<div class="fs-b-hidden"><span class="dashicons dashicons-hidden"></span> <strong>' + esc( f.label ) + '</strong> ' + ( f.default ? '<code>' + esc( f.default ) + '</code>' : '' ) + '</div>';
@@ -355,7 +369,7 @@
 			if ( custom && 'object' === typeof custom ) {
 				return custom.full;
 			}
-			body = null === custom ? '<input type="text" disabled' + ph + '>' : custom;
+			body = null === custom ? '<input type="text" tabindex="-1" readonly' + ph + '>' : custom;
 		}
 
 		var desc = f.description ? '<div class="fs-b-desc">' + esc( f.description ) + '</div>' : '';
@@ -365,7 +379,7 @@
 	function choiceList( f, kind, priced ) {
 		var cls = 'fs-b-choices-preview fs-b-layout-' + esc( f.layout || 'vertical' );
 		return '<ul class="' + cls + '">' + ( f.choices || [] ).map( function ( c ) {
-			return '<li><input type="' + kind + '" disabled' + ( c.default ? ' checked' : '' ) + '> ' + esc( c.label ) + ( priced ? ' <span class="fs-b-muted">– ' + esc( money( c.price ) ) + '</span>' : '' ) + '</li>';
+			return '<li><input type="' + kind + '" tabindex="-1"' + ( c.default ? ' checked' : '' ) + '> ' + esc( c.label ) + ( priced ? ' <span class="fs-b-muted">– ' + esc( money( c.price ) ) + '</span>' : '' ) + '</li>';
 		} ).join( '' ) + '</ul>';
 	}
 
@@ -563,7 +577,7 @@
 			f.choices.forEach( function ( c, i ) {
 				var $li = $( '<li class="fs-b-choice"></li>' ).attr( 'data-i', i );
 				$li.append( '<span class="dashicons dashicons-menu fs-b-handle"></span>' );
-				$li.append( $( '<input class="fs-b-def">' ).attr( 'type', single ? 'radio' : 'checkbox' ).attr( 'name', 'fs-b-def-' + f.id ).prop( 'checked', !! c.default ).attr( 'title', 'Default' ) );
+				$li.append( $( '<input class="fs-b-def">' ).attr( 'type', single ? 'radio' : 'checkbox' ).attr( 'name', 'fs-b-def-' + f.id ).prop( 'checked', !! c.default ).attr( 'title', T.defaultChoice ) );
 				$li.append( $( '<input type="text" class="fs-b-lbl">' ).val( c.label ).attr( 'placeholder', T.label ) );
 				if ( showValues[ f.id ] ) {
 					$li.append( $( '<input type="text" class="fs-b-val">' ).val( c.value ).attr( 'placeholder', T.value ) );
@@ -894,8 +908,8 @@
 		};
 		var schema = applyFilters( 'notificationSchema', [
 			{ key: 'to', type: 'text', label: T.sendTo, smart_tags: true, help: T.sendToHelp },
-			{ key: 'cc', type: 'text', label: 'CC', smart_tags: true },
-			{ key: 'bcc', type: 'text', label: 'BCC', smart_tags: true },
+			{ key: 'cc', type: 'text', label: T.cc, smart_tags: true },
+			{ key: 'bcc', type: 'text', label: T.bcc, smart_tags: true },
 			{ key: 'subject', type: 'text', label: T.subject, smart_tags: true },
 			{ key: 'from_name', type: 'text', label: T.fromName, smart_tags: true },
 			{ key: 'from_email', type: 'text', label: T.fromEmail, smart_tags: true },
@@ -1003,6 +1017,100 @@
 		} );
 	}
 
+	/* ------------------------------------------------------------------
+	 * Test tab: the real form in a frame, with the changes on screen.
+	 * Nothing is saved or sent; the frame reports what would happen.
+	 * ---------------------------------------------------------------- */
+
+	function startTest() {
+		var $box = $( '.fs-b-test-frame' ).addClass( 'is-loading' );
+		renderReport( null );
+		return $.post( B.ajaxUrl, {
+			action: 'fstudio_test_draft',
+			nonce: B.nonce,
+			form_id: B.formId,
+			title: title,
+			data: JSON.stringify( form ),
+		} ).then( function ( res ) {
+			if ( ! res || ! res.success ) {
+				throw new Error( T.testFailed );
+			}
+			// The frame says when the form is ready; 'load' also waits for the theme's images and fonts.
+			$( '#fs-b-test-frame' ).one( 'load', function () {
+				$box.removeClass( 'is-loading' );
+			} ).attr( 'src', res.data.url );
+		} ).fail( function () {
+			$box.removeClass( 'is-loading' );
+			$( '#fs-b-test-report' ).html( '<p class="fs-b-test-error">' + esc( T.testFailed ) + '</p>' );
+		} );
+	}
+
+	function renderReport( r ) {
+		var $out = $( '#fs-b-test-report' );
+		if ( ! r ) {
+			$out.html( '<p class="fs-b-test-empty"><span class="dashicons dashicons-info-outline" aria-hidden="true"></span><span>' + esc( T.testEmpty ) + '</span></p>' );
+			return;
+		}
+		var html = '<h3>' + esc( T.testTitle ) + '</h3>';
+
+		html += '<div class="fs-b-test-block"><h4><span class="dashicons dashicons-database" aria-hidden="true"></span>' + esc( T.testEntry ) + '</h4>';
+		if ( ! r.stored ) {
+			html += '<p class="fs-b-test-warn">' + esc( T.testNotStored ) + '</p>';
+		}
+		html += '<dl class="fs-b-test-entry">' + ( r.entry || [] ).map( function ( row ) {
+			return '<dt>' + esc( row.label ) + '</dt><dd' + ( '' === row.value ? ' class="is-blank">' + esc( T.testBlank ) : '>' + esc( row.value ) ) + '</dd>';
+		} ).join( '' ) + '</dl></div>';
+
+		html += '<div class="fs-b-test-block"><h4><span class="dashicons dashicons-email" aria-hidden="true"></span>' + esc( T.testEmails ) + '</h4>';
+		if ( ! ( r.emails || [] ).length ) {
+			html += '<p class="fs-b-muted">' + esc( T.testNoEmails ) + '</p>';
+		}
+		( r.emails || [] ).forEach( function ( m ) {
+			var body;
+			if ( 'send' === m.status ) {
+				body = '<div><span>' + esc( T.testTo ) + ':</span> ' + esc( m.to ) + '</div><div><span>' + esc( T.testSubject ) + ':</span> ' + esc( m.subject ) + '</div>';
+			} else {
+				body = '<div class="fs-b-test-warn">' + esc( { off: T.testOff, skipped: T.testSkipped, no_address: T.testNoAddress }[ m.status ] || '' ) + '</div>';
+			}
+			html += '<div class="fs-b-test-mail is-' + esc( m.status ) + '"><strong>' + esc( m.name ) + '</strong>' + body + '</div>';
+		} );
+		html += '</div>';
+
+		if ( r.payment > 0 ) {
+			html += '<div class="fs-b-test-block"><h4><span class="dashicons dashicons-money-alt" aria-hidden="true"></span>' + esc( T.testPayment ) + '</h4><p>' + esc( T.testPaymentText.replace( '%s', money( r.payment ) ) ) + '</p></div>';
+		}
+
+		html += '<div class="fs-b-test-block"><h4><span class="dashicons dashicons-yes-alt" aria-hidden="true"></span>' + esc( T.testAfter ) + '</h4><p>' +
+			( r.redirect ? esc( T.testRedirect ) + ' ' + ( /^https?:\/\//i.test( r.redirect ) ? '<a href="' + esc( r.redirect ) + '" target="_blank" rel="noopener">' + esc( r.redirect ) + '</a>' : esc( r.redirect ) ) : esc( T.testMessage ) ) + '</p></div>';
+		html += '<p class="fs-b-test-note"><span class="dashicons dashicons-shield" aria-hidden="true"></span><span>' + esc( T.testNothing ) + '</span></p>';
+		$out.html( html );
+	}
+
+	function bindTest() {
+		$( '#fs-b-test-restart' ).on( 'click', startTest );
+		$root.on( 'click', '.fs-b-devices button', function () {
+			$root.find( '.fs-b-devices button' ).removeClass( 'is-active' ).attr( 'aria-pressed', 'false' );
+			$( this ).addClass( 'is-active' ).attr( 'aria-pressed', 'true' );
+			$( '.fs-b-test-frame' ).attr( 'data-device', $( this ).data( 'device' ) );
+		} );
+		// Only the test frame is listened to, and only while it shows this site: a link clicked
+		// inside it could open another site in the frame, which must not be able to send a report.
+		window.addEventListener( 'message', function ( e ) {
+			var frame = document.getElementById( 'fs-b-test-frame' );
+			if ( ! frame || e.source !== frame.contentWindow || ! e.data || ! frame.getAttribute( 'src' ) ) {
+				return;
+			}
+			if ( e.origin !== new URL( frame.getAttribute( 'src' ), window.location.href ).origin ) {
+				return;
+			}
+			if ( 'fstudio-test-ready' === e.data.type ) {
+				$( '.fs-b-test-frame' ).removeClass( 'is-loading' );
+			} else if ( 'fstudio-test' === e.data.type ) {
+				renderReport( e.data.report );
+			}
+		} );
+	}
+
 	function bindChrome() {
 		$root.on( 'click', '.fs-b-tabs button', function () {
 			var tab = $( this ).data( 'tab' );
@@ -1011,6 +1119,8 @@
 			$root.find( '.fs-b-panel' ).removeClass( 'is-active' ).filter( '[data-panel="' + tab + '"]' ).addClass( 'is-active' );
 			if ( 'settings' === tab ) {
 				renderSettings();
+			} else if ( 'test' === tab ) {
+				startTest();
 			} else {
 				renderCanvas();
 				renderOptions();
@@ -1077,6 +1187,25 @@
 			if ( 'Escape' === e.key ) {
 				$root.find( '.fs-b-modal' ).prop( 'hidden', true );
 			}
+		} );
+		$( '#fs-b-new-page' ).on( 'click', function () {
+			var $b = $( this );
+			var $done = $( '#fs-b-new-page-done' );
+			$b.prop( 'disabled', true );
+			$done.prop( 'hidden', false ).removeClass( 'is-error' ).text( T.pageCreating );
+			$.post( B.ajaxUrl, { action: 'fstudio_create_page', nonce: B.nonce, form_id: B.formId, title: $( '#fs-b-title' ).val() } ).done( function ( res ) {
+				if ( ! res || ! res.success ) {
+					$done.addClass( 'is-error' ).text( res && res.data && res.data.message ? res.data.message : T.pageFailed );
+					$b.prop( 'disabled', false );
+					return;
+				}
+				// A new tab, so unsaved changes here stay put.
+				$done.text( T.pageCreated + ' ' ).append( $( '<a target="_blank" rel="noopener"></a>' ).attr( 'href', res.data.edit ).text( T.pageOpen + ' \u2197' ) );
+			} ).fail( function ( xhr ) {
+				var msg = xhr.responseJSON && xhr.responseJSON.data && xhr.responseJSON.data.message;
+				$done.addClass( 'is-error' ).text( msg || T.pageFailed );
+				$b.prop( 'disabled', false );
+			} );
 		} );
 		$( '#fs-b-copy' ).on( 'click', function () {
 			var $b = $( this );
@@ -1202,8 +1331,20 @@
 		bindCanvas();
 		renderPalette();
 		bindChrome();
+		bindTest();
 		renderCanvas();
 		renderOptions();
 		$( '#fs-b-save' ).prop( 'disabled', false );
+
+		// Links from other screens: #test opens the Test tab, #embed the Embed dialog.
+		function openFromHash() {
+			if ( '#test' === window.location.hash ) {
+				$root.find( '.fs-b-tabs [data-tab="test"]' ).trigger( 'click' );
+			} else if ( '#embed' === window.location.hash ) {
+				$( '#fs-b-embed' ).trigger( 'click' );
+			}
+		}
+		openFromHash();
+		$( window ).on( 'hashchange', openFromHash );
 	} );
 }( jQuery ) );

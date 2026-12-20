@@ -26,6 +26,9 @@ class FStudio_Form_Store {
 	private static $cache = array();
 
 	public static function register_post_type() {
+		// Forms are only for people who can use Form Studio. With the usual post rights, Authors and
+		// Editors could create or change forms through XML-RPC, where nothing checks the form data.
+		$cap = FStudio_Plugin::capability();
 		register_post_type(
 			self::POST_TYPE,
 			array(
@@ -39,8 +42,8 @@ class FStudio_Form_Store {
 				'query_var'       => false,
 				'can_export'      => true,
 				'supports'        => array( 'title', 'author', 'revisions' ),
-				'capability_type' => 'post',
-				'map_meta_cap'    => true,
+				'capabilities'    => array_fill_keys( array( 'edit_post', 'read_post', 'delete_post', 'edit_posts', 'edit_others_posts', 'delete_posts', 'publish_posts', 'read_private_posts', 'create_posts' ), $cap ),
+				'map_meta_cap'    => false,
 			)
 		);
 	}
@@ -143,24 +146,51 @@ class FStudio_Form_Store {
 	 * @param string $title     Title.
 	 * @param array  $data      Form data.
 	 * @param bool   $sanitized True when $data already went through sanitize().
-	 * @return array The stored (clean) form.
+	 * @return array|WP_Error|null The stored (clean) form, or why it was not saved.
 	 */
 	public static function save( $id, $title, array $data, $sanitized = false ) {
 		$clean = $sanitized ? $data : self::sanitize( $data );
 
 		// kses would mangle the HTML inside our JSON; content is sanitised field by field instead.
 		kses_remove_filters();
-		wp_update_post(
+		$result = wp_update_post(
 			array(
 				'ID'           => absint( $id ),
 				'post_title'   => sanitize_text_field( $title ),
 				'post_content' => wp_slash( wp_json_encode( $clean ) ),
-			)
+			),
+			true
 		);
 		kses_init(); // Restores the filters exactly as WordPress had them for this user.
 
 		unset( self::$cache[ absint( $id ) ] );
+		if ( is_wp_error( $result ) ) {
+			return $result; // Not saved (a database error, or another plugin refused it): never say "Saved".
+		}
 		return self::get( $id );
+	}
+
+	/**
+	 * For the rest of this request, get( $id ) returns this unsaved version of
+	 * the form (the builder's Test tab). Nothing is written.
+	 *
+	 * @param int    $id    Form ID.
+	 * @param array  $data  Form data, already cleaned by sanitize().
+	 * @param string $title Title ('' keeps the saved one).
+	 * @return array|null The form, or null when there is no such form.
+	 */
+	public static function use_draft( $id, array $data, $title = '' ) {
+		$saved = self::get( $id );
+		if ( ! $saved ) {
+			return null;
+		}
+		$form            = self::normalize( $data );
+		$form['id']      = $saved['id'];
+		$form['title']   = '' !== $title ? $title : $saved['title'];
+		$form['created'] = $saved['created'];
+
+		self::$cache[ $saved['id'] ] = $form;
+		return $form;
 	}
 
 	public static function duplicate( $id ) {
@@ -432,7 +462,7 @@ class FStudio_Form_Store {
 	 * @return string
 	 */
 	public static function rich_text( $value ) {
-		$value = (string) $value;
+		$value = is_scalar( $value ) ? (string) $value : '';
 		return current_user_can( 'unfiltered_html' ) ? $value : wp_kses_post( $value );
 	}
 
@@ -443,10 +473,10 @@ class FStudio_Form_Store {
 	 * @return string
 	 */
 	public static function single_line( $value ) {
-		return trim( preg_replace( '/[\r\n\t]+/', ' ', wp_strip_all_tags( (string) $value ) ) );
+		return is_scalar( $value ) ? trim( preg_replace( '/[\r\n\t]+/', ' ', wp_strip_all_tags( (string) $value ) ) ) : '';
 	}
 
 	public static function css_classes( $value ) {
-		return implode( ' ', array_filter( array_map( 'sanitize_html_class', preg_split( '/\s+/', (string) $value ) ) ) );
+		return is_scalar( $value ) ? implode( ' ', array_filter( array_map( 'sanitize_html_class', preg_split( '/\s+/', (string) $value ) ) ) ) : '';
 	}
 }

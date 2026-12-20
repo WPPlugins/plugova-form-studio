@@ -17,7 +17,9 @@ class FStudio_Renderer {
 		add_shortcode( 'formstudio', array( $this, 'shortcode' ) );
 		add_action( 'init', array( $this, 'register_block' ) );
 		add_action( 'wp_enqueue_scripts', array( $this, 'register_assets' ) );
-		add_action( 'template_redirect', array( $this, 'maybe_preview' ) );
+		// Before the query runs: sites that redirect their home page (to a language, a city or a
+		// "coming soon" page) would otherwise drop ?fstudio_preview and show that page instead.
+		add_action( 'wp_loaded', array( $this, 'maybe_preview' ), 20 );
 	}
 
 	public function register_assets() {
@@ -130,15 +132,31 @@ class FStudio_Renderer {
 	public function maybe_preview() {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only, capability checked.
 		$id = isset( $_GET['fstudio_preview'] ) ? absint( $_GET['fstudio_preview'] ) : 0;
-		if ( ! $id || ! current_user_can( FStudio_Plugin::capability() ) ) {
+		// Only for pages of the site (not wp-login.php, wp-cron.php or xmlrpc.php).
+		if ( ! $id || is_admin() || ( isset( $GLOBALS['pagenow'] ) && 'index.php' !== $GLOBALS['pagenow'] ) || ! current_user_can( FStudio_Plugin::capability() ) ) {
 			return;
 		}
+		// The builder's Test tab: the form with its unsaved changes; submissions are only checked.
+		$test = FStudio_Test_Mode::activate_from_query( $id );
 		$form = FStudio_Form_Store::get( $id );
 		if ( ! $form ) {
-			return;
+			return; // WordPress carries on, and handles a posted form on 'wp' as usual.
 		}
+		// A form without AJAX posts back to this page; 'wp', where that is normally handled, does not run here.
+		formstudio()->submission->maybe_handle_post();
+		nocache_headers(); // The page holds this admin's nonces.
 		wp_enqueue_style( 'fstudio-front' );
+		if ( $test ) {
+			wp_enqueue_script( 'fstudio-test-frame', FSTUDIO_URL . 'assets/js/test-frame.js', array( 'fstudio-front' ), FSTUDIO_VERSION, true );
+			$admin = wp_parse_url( admin_url() );
+			wp_localize_script(
+				'fstudio-test-frame',
+				'fstudioTest',
+				array( 'origin' => $admin['scheme'] . '://' . $admin['host'] . ( isset( $admin['port'] ) ? ':' . $admin['port'] : '' ) )
+			);
+		}
 		show_admin_bar( false );
+		remove_action( 'wp_head', '_wp_render_title_tag', 1 ); // This page prints its own title.
 		$html = $this->render( $id, array( 'title' => true, 'description' => true ) );
 		?><!doctype html>
 <html <?php language_attributes(); ?>>
@@ -149,8 +167,10 @@ class FStudio_Renderer {
 <title><?php echo esc_html( sprintf( /* translators: %s: form title */ __( 'Preview: %s', 'plugova-form-studio' ), $form['title'] ) ); ?></title>
 		<?php wp_head(); ?>
 </head>
-<body <?php body_class( 'fstudio-preview' ); ?>>
+<body <?php body_class( $test ? array( 'fstudio-preview', 'fstudio-test' ) : 'fstudio-preview' ); ?>>
+<?php if ( ! $test ) : ?>
 <div class="fstudio-preview-bar"><?php esc_html_e( 'Form preview — only you can see this page.', 'plugova-form-studio' ); ?></div>
+<?php endif; ?>
 <main class="fstudio-preview-main"><?php echo $html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts. ?></main>
 		<?php wp_footer(); ?>
 </body>
@@ -370,7 +390,7 @@ class FStudio_Renderer {
 		$s    = $form['settings'];
 		$html = '<input type="hidden" name="fstudio[form_id]" value="' . (int) $form['id'] . '">';
 		$html .= '<input type="hidden" name="fstudio[token]" value="' . esc_attr( FStudio_Submission::make_token( $form['id'] ) ) . '">';
-		$html .= '<input type="hidden" name="fstudio[page_url]" value="' . esc_attr( isset( $_SERVER['REQUEST_URI'] ) ? esc_url_raw( home_url( esc_url_raw( wp_unslash( $_SERVER['REQUEST_URI'] ) ) ) ) : '' ) . '">';
+		$html .= '<input type="hidden" name="fstudio[page_url]" value="' . esc_attr( fstudio_current_url() ) . '">';
 		// Verified before anything else on every submission. A cached page may hold an expired one;
 		// the form script then gets a fresh one (see FStudio_Submission::ajax()).
 		$html .= '<input type="hidden" name="fstudio_nonce" value="' . esc_attr( wp_create_nonce( FStudio_Submission::NONCE ) ) . '">';

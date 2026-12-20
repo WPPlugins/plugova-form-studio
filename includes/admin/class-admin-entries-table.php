@@ -204,9 +204,28 @@ class FStudio_Admin_Entries_Table extends WP_List_Table {
 	public function no_items() {
 		if ( $this->payments ) {
 			esc_html_e( 'No payments yet.', 'plugova-form-studio' );
-		} else {
-			esc_html_e( 'No entries yet.', 'plugova-form-studio' );
+			return;
 		}
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only list filter.
+		$search = isset( $_GET['s'] ) ? sanitize_text_field( wp_unslash( $_GET['s'] ) ) : '';
+		// Also on an empty page past the last one (after trashing the only entry on it): there are entries.
+		if ( ! $this->form || '' !== $search || 'all' !== $this->status || (int) $this->get_pagination_arg( 'total_items' ) > 0 ) {
+			esc_html_e( 'No entries found.', 'plugova-form-studio' );
+			return;
+		}
+		// Nothing sent yet: say what happens next and offer the way to try it.
+		$builder = FStudio_Admin::url( 'formstudio-builder', array( 'form_id' => $this->form['id'] ) );
+		echo '<div class="fs-entries-empty">';
+		echo '<div class="fs-empty-icon"><span class="dashicons dashicons-email-alt" aria-hidden="true"></span></div>';
+		echo '<h2>' . esc_html__( 'No entries yet', 'plugova-form-studio' ) . '</h2>';
+		echo '<p>' . esc_html__( 'When someone sends this form, their answers show up here and you get an email.', 'plugova-form-studio' ) . '</p>';
+		if ( empty( $this->form['external'] ) ) {
+			echo '<p class="fs-entries-empty-actions">';
+			echo '<a class="fs-btn fs-btn-primary" href="' . esc_url( $builder . '#test' ) . '"><span class="dashicons dashicons-controls-play" aria-hidden="true"></span>' . esc_html__( 'Try the form', 'plugova-form-studio' ) . '</a> ';
+			echo '<a class="fs-btn fs-btn-secondary" href="' . esc_url( $builder . '#embed' ) . '"><span class="dashicons dashicons-editor-code" aria-hidden="true"></span>' . esc_html__( 'Add it to a page', 'plugova-form-studio' ) . '</a>';
+			echo '</p>';
+		}
+		echo '</div>';
 	}
 
 	public function single_row( $item ) {
